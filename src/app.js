@@ -4,6 +4,7 @@ import { exportMp4, canExport } from './engine/exporter.js';
 import { PLANS, PACKS, planOf, check, spend, buy, left, resetLabel, reasonText, price, looksOf, LOOK_ORDER } from './plans.js';
 import { LOOKS as ESTILOS } from './engine/looks.js';
 import { publicar } from './publish.js';
+import { variantesGancho } from './hooks.js';
 import { loadReels, guardar, cambiar, quitar, ESTADOS } from './production.js';
 import { RECIPES, build, project, viralAI, lengthOf } from './recipes.js';
 import { load, save, reset } from './account.js';
@@ -146,7 +147,18 @@ function renderScenes() {
       </div>
     </div>`).join('');
   $('#escena-add').disabled = rows.length >= MAX_ESCENAS;
+  const variantes = variantesGancho(baseProj().board[0]?.text); // always from the base script, so the choices stay stable
+  $('#gancho-var').innerHTML = variantes.length ? `<span class="etiqueta">Gancho (prueba A/B):</span>${variantes.map((v, i) => `<button type="button" class="opcion" data-hook="${i}" aria-pressed="${v.texto === rows[0].text}" title="${esc(v.texto)}">${esc(v.nombre)}</button>`).join('')}` : '';
+  window.__variantes = variantes;
 }
+$('#gancho-var').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-hook]');
+  if (!b || !window.__variantes) return;
+  ensureScenes();
+  scenes[0].text = window.__variantes[+b.dataset.hook].texto;
+  renderScenes(); refresh();
+  say('Gancho cambiado. Compara las variantes con trial reels.');
+});
 function ensureScenes() {
   if (!scenes) scenes = baseProj().board.map(({ text, show, headline, value, label, secs }) => ({ text, show, headline, value, label, secs }));
 }

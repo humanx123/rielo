@@ -104,3 +104,6 @@
 .reel-prod { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; border: 2px solid var(--tinta); border-radius: var(--r-letrero); padding: .5rem .7rem; background: var(--blanco); }
 .reel-titulo { flex: 1 1 200px; font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
 .reel-prod select, .reel-prod input { font: inherit; }
+.gancho-var { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.gancho-var .etiqueta { font-weight: 700; }
+.gancho-var .opcion[aria-pressed="true"] { background: var(--rosa); }
