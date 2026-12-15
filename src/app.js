@@ -3,6 +3,8 @@ import { THEMES, W, H } from './engine/renderer.js';
 import { exportMp4, canExport } from './engine/exporter.js';
 import { PLANS, PACKS, planOf, check, spend, buy, left, resetLabel, reasonText, price, looksOf, LOOK_ORDER } from './plans.js';
 import { LOOKS as ESTILOS } from './engine/looks.js';
+import { publicar } from './publish.js';
+import { loadReels, guardar, cambiar, quitar, ESTADOS } from './production.js';
 import { RECIPES, build, project, viralAI, lengthOf } from './recipes.js';
 import { load, save, reset } from './account.js';
 import { player } from './demo.js';
@@ -277,6 +279,55 @@ $('#planes-app').addEventListener('click', (e) => {
   renderQuota(); renderStyle(); renderPlanes(); refresh();
   say(`Plan ${PLANS[plan].name} activado en simulación.`);
 });
+
+// ── publicar y producción ──
+$('#cuenta').value = cfgStore.cuenta || '';
+$('#cuenta').addEventListener('change', (e) => { cfgStore.cuenta = e.target.value.trim(); keep(); });
+$('#generar-textos').addEventListener('click', () => {
+  const cuenta = $('#cuenta').value.trim();
+  const redes = publicar(proj, { cuenta });
+  $('#textos').innerHTML = redes.map((r, i) => `<article class="texto-red">
+      <header><strong>${esc(r.red)}</strong><button type="button" class="boton secundario" data-copy="${i}">Copiar</button></header>
+      ${r.titulo ? `<p class="texto-titulo">${esc(r.titulo)}</p>` : ''}
+      <pre>${esc(r.descripcion)}</pre>
+    </article>`).join('');
+  window.__textos = redes;
+});
+$('#textos').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-copy]');
+  if (!b || !window.__textos) return;
+  const r = window.__textos[+b.dataset.copy];
+  const texto = [r.titulo, r.descripcion].filter(Boolean).join('\n\n');
+  try { await navigator.clipboard.writeText(texto); b.textContent = 'Copiado'; setTimeout(() => (b.textContent = 'Copiar'), 1500); }
+  catch { say('Tu navegador no dejó copiar. Selecciona el texto y cópialo a mano.', true); }
+});
+// datetime-local value for a timestamp, in local time.
+const localInput = (ms) => { const d = new Date(ms); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+function renderProduccion() {
+  const list = loadReels();
+  $('#produccion-vacia').hidden = list.length > 0;
+  $('#produccion').innerHTML = list.map((r) => `<li class="reel-prod" data-id="${r.id}">
+      <span class="reel-titulo">${esc(r.title)}</span>
+      <select data-f="estado" aria-label="Estado de ${esc(r.title)}">${ESTADOS.map(([v, n]) => `<option value="${v}"${v === r.estado ? ' selected' : ''}>${n}</option>`).join('')}</select>
+      ${r.estado === 'programado' ? `<input type="datetime-local" data-f="fecha" value="${esc(r.programado || '')}" aria-label="Fecha de publicación" />` : ''}
+      <button type="button" class="mini" data-f="quitar" aria-label="Quitar">✕</button>
+    </li>`).join('');
+}
+$('#guardar-reel').addEventListener('click', () => { guardar(proj); renderProduccion(); say('Reel guardado en producción como borrador.'); });
+$('#produccion').addEventListener('change', (e) => {
+  const li = e.target.closest('[data-id]');
+  if (!li) return;
+  const cur = loadReels().find((r) => r.id === li.dataset.id);
+  if (e.target.dataset.f === 'estado') cambiar(li.dataset.id, e.target.value, e.target.value === 'programado' ? localInput(Date.now() + 86400000) : null);
+  if (e.target.dataset.f === 'fecha' && cur) cambiar(li.dataset.id, 'programado', e.target.value);
+  renderProduccion();
+});
+$('#produccion').addEventListener('click', (e) => {
+  const li = e.target.closest('[data-id]');
+  if (!li || !e.target.closest('[data-f="quitar"]')) return;
+  quitar(li.dataset.id); renderProduccion();
+});
+renderProduccion();
 
 // ── prototype settings ──
 $('#medianoche').addEventListener('click', () => { const s = load(); s.day = '1970-01-01'; save(s); renderQuota(); say('Listo: es un nuevo día y tu cuota se reinició.'); });

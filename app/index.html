@@ -72,6 +72,7 @@
       <div class="telefono-app"><canvas id="preview" role="img" aria-label="Vista previa del reel"></canvas></div>
       <p class="datos-reel" id="datos-reel"></p>
       <button class="boton grande" id="exportar" type="button">Descargar MP4</button>
+      <button class="boton secundario" id="guardar-reel" type="button">Guardar en producción</button>
       <div class="progreso" id="progreso" hidden>
         <div class="barra-prog"><i id="prog-i"></i></div>
         <span id="prog-t">Preparando…</span>
@@ -101,6 +102,21 @@
       <p class="nota">En el producto real la IA la pone el negocio desde su servidor y el usuario no configura nada.</p>
     </div>
   </details>
+
+  <section class="publicar" id="publicar" aria-labelledby="publicar-t">
+    <h2 id="publicar-t">Publicar y producción</h2>
+    <div class="publicar-acc">
+      <label class="campo">
+        <span>Tu cuenta (opcional, se agrega al final de cada texto)</span>
+        <input id="cuenta" placeholder="@tu_marca" maxlength="60" />
+      </label>
+      <button class="boton" id="generar-textos" type="button">Crear textos para cada red</button>
+    </div>
+    <div class="textos" id="textos"></div>
+    <h3 class="sub">Tus reels</h3>
+    <p class="nota" id="produccion-vacia">Aún no guardas reels. Usa «Guardar en producción» en la vista previa.</p>
+    <ul class="produccion" id="produccion"></ul>
+  </section>
 
   <dialog class="caja" id="planes-dlg" aria-labelledby="planes-t">
     <form method="dialog" class="caja-cuerpo">
