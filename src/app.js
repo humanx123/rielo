@@ -187,6 +187,37 @@ $('#muro-opciones').addEventListener('click', (e) => {
   say('Compra simulada activada. Ya puedes descargar tu reel.');
 });
 
+// ── planes (contratación simulada) ──
+const PERIODO = () => document.querySelector('input[name="periodo-app"]:checked')?.value || 'mensual';
+function renderPlanes() {
+  const s = load(), actual = s.plan, anual = PERIODO() === 'anual';
+  $('#planes-app').innerHTML = Object.entries(PLANS).map(([id, p]) => {
+    const precio = anual && p.yearly ? p.yearly : p.mxn;
+    const esActual = id === actual && (s.billing === 'anual') === anual;
+    const pie = esActual ? '<span class="nota">Plan actual</span>'
+      : id === 'gratis' ? '<span class="nota">Plan base</span>'
+      : `<button type="button" class="boton" data-plan="${id}" data-billing="${anual ? 'anual' : 'mensual'}">Contratar (simulado)</button>`;
+    return `<article class="plan-app${p.best ? ' destacado' : ''}${esActual ? ' actual' : ''}">
+      <h3>${esc(p.name)}</h3>
+      <p class="precio-app">${price(precio)} <small>MXN ${anual ? '/año' : '/mes'}</small></p>
+      <p class="nota">${esc(p.pitch)}</p>
+      <ul>${p.perks.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+      ${pie}
+    </article>`;
+  }).join('');
+}
+$('#mejorar').addEventListener('click', () => { renderPlanes(); $('#planes-dlg').showModal(); });
+document.querySelectorAll('input[name="periodo-app"]').forEach((r) => r.addEventListener('change', renderPlanes));
+$('#planes-app').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-plan]');
+  if (!b) return;
+  const plan = b.dataset.plan, billing = b.dataset.billing;
+  if (!confirm(`Contratar ${PLANS[plan].name} (${billing}) en simulación? No se cobra nada.`)) return;
+  save(buy(load(), { plan, billing }));
+  renderQuota(); renderStyle(); renderPlanes(); refresh();
+  say(`Plan ${PLANS[plan].name} activado en simulación.`);
+});
+
 // ── prototype settings ──
 $('#medianoche').addEventListener('click', () => { const s = load(); s.day = '1970-01-01'; save(s); renderQuota(); say('Listo: es un nuevo día y tu cuota se reinició.'); });
 $('#reiniciar').addEventListener('click', () => { reset(); renderQuota(); refresh(); say('Volviste al plan Gratis.'); });

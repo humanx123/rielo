@@ -20,7 +20,7 @@
       Rielo
     </a>
     <div class="cuota" id="cuota" aria-live="polite"></div>
-    <a class="boton secundario" href="../#precios" id="mejorar">Mejorar plan</a>
+    <button type="button" class="boton secundario" id="mejorar">Ver planes</button>
   </header>
 
   <main class="taller">
@@ -94,6 +94,19 @@
       <p class="nota">En el producto real la IA la pone el negocio desde su servidor y el usuario no configura nada.</p>
     </div>
   </details>
+
+  <dialog class="caja" id="planes-dlg" aria-labelledby="planes-t">
+    <form method="dialog" class="caja-cuerpo">
+      <h2 id="planes-t">Tu plan</h2>
+      <div class="periodo-app" role="radiogroup" aria-label="Forma de pago">
+        <label><input type="radio" name="periodo-app" value="mensual" checked /> Mensual</label>
+        <label><input type="radio" name="periodo-app" value="anual" /> Anual</label>
+      </div>
+      <div class="planes-app" id="planes-app"></div>
+      <p class="nota">Contratación simulada: no se cobra nada y el plan se activa en este navegador.</p>
+      <button class="boton secundario" value="cerrar">Cerrar</button>
+    </form>
+  </dialog>
 
   <dialog class="caja" id="muro" aria-labelledby="muro-t">
     <form method="dialog" class="caja-cuerpo">

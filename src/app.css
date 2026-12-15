@@ -69,3 +69,13 @@
 }
 
 .opcion.bloqueado { opacity: .55; }
+
+.periodo-app { display: flex; gap: 12px; margin: 8px 0 14px; }
+.planes-app { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.plan-app { border: 2px solid currentColor; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.plan-app.destacado { box-shadow: 0 0 0 3px #ffd23f; }
+.plan-app.actual { background: rgba(255, 210, 63, .12); }
+.plan-app ul { margin: 0; padding-left: 18px; font-size: .9rem; }
+.precio-app { font-size: 1.6rem; font-weight: 800; margin: 0; }
+.precio-app small { font-size: .8rem; font-weight: 500; }
+.plan-app .boton { margin-top: auto; }
