@@ -1,10 +1,10 @@
-# Reelámpago ⚡
+# Rielo ⚡
 
 **Tu reel, en lo que cae un rayo.** Reels verticales con acabado profesional para comercios y creadores, en tres toques:
 eliges una receta, llenas cinco datos y descargas el MP4.
 
-- **Landing con planes:** https://humanx123.github.io/reelampago/
-- **App (prototipo):** https://humanx123.github.io/reelampago/app/
+- **Landing con planes:** https://humanx123.github.io/rielo/
+- **App (prototipo):** https://humanx123.github.io/rielo/app/
 
 > Prototipo. La cuenta, la cuota y los pagos se simulan en el navegador (`localStorage`). No se cobra nada.
 

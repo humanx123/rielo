@@ -45,7 +45,7 @@ const ERR = {
 // ── Claude, with Anthropic's SDK (loaded only when it is used) ──
 let sdk;
 async function claude(cfg, timeoutMs) {
-  throw new Error('Reelámpago no llama a los proveedores directo: la IA pasa por su servidor (worker/).');
+  throw new Error('Rielo no llama a los proveedores directo: la IA pasa por su servidor (worker/).');
   return new sdk({
     apiKey: cfg.apiKey, maxRetries: 2, timeout: timeoutMs,
     dangerouslyAllowBrowser: true, // the key is the person's own and lives only on this device

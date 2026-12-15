@@ -1,5 +1,5 @@
 # Sketch only: not deployed. Create the KV namespace and the secrets before `wrangler deploy`.
-name = "reelampago-api"
+name = "rielo-api"
 main = "index.js"
 compatibility_date = "2026-12-01"
 

@@ -8,7 +8,7 @@ import { player } from './demo.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const SETTINGS = 'reelampago.settings';
+const SETTINGS = 'rielo.settings';
 const cfgStore = { ...{ theme: null, look: 'limpio', music: 'si', baseUrl: '', apiKey: '' }, ...JSON.parse(localStorage.getItem(SETTINGS) || '{}') };
 const keep = () => localStorage.setItem(SETTINGS, JSON.stringify(cfgStore));
 
@@ -22,7 +22,7 @@ const watermark = (ctx) => {
   if (!planOf(state).watermark) return;
   ctx.save();
   ctx.font = '800 40px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const text = '⚡ Hecho con Reelámpago', w = ctx.measureText(text).width + 60;
+  const text = '⚡ Hecho con Rielo', w = ctx.measureText(text).width + 60;
   ctx.fillStyle = 'rgba(10,15,60,.78)';
   ctx.beginPath(); ctx.roundRect(W / 2 - w / 2, H - 150, w, 70, 35); ctx.fill();
   ctx.fillStyle = '#ffd23f'; ctx.fillText(text, W / 2, H - 114);
@@ -149,7 +149,7 @@ $('#exportar').addEventListener('click', async () => {
     const a = $('#descarga');
     if (a.href) URL.revokeObjectURL(a.href);
     a.href = URL.createObjectURL(blob);
-    a.download = `reelampago-${proj.title.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'reel'}.mp4`;
+    a.download = `rielo-${proj.title.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'reel'}.mp4`;
     a.hidden = false;
     say(`Listo: ${(blob.size / 1048576).toFixed(1)} MB, ${p.res}p.${p.watermark ? ' Sin marca de agua desde el plan Creador.' : ''}`);
     renderQuota();

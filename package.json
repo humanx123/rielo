@@ -1,8 +1,8 @@
 {
-  "name": "reelampago",
+  "name": "rielo",
   "private": true,
   "version": "0.1.0",
-  "description": "Reelámpago: reels profesionales para comercios y creadores en tres toques. Prototipo con pagos simulados.",
+  "description": "Rielo: reels profesionales para comercios y creadores en tres toques. Prototipo con pagos simulados.",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,9 +11,12 @@
     "test": "node --test \"test/*.test.mjs\""
   },
   "dependencies": {
-    "mp4-muxer": "^5.2.2"
+    "mp4-muxer": "^5.2.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@vitejs/plugin-react": "^4.7.0",
     "vite": "^6.4.6"
   }
 }

@@ -1,4 +1,4 @@
-# Reelámpago: propuesta de negocio (borrador, diciembre 2026)
+# Rielo: propuesta de negocio (borrador, diciembre 2026)
 
 > Prototipo. Los pagos están simulados y los precios son una propuesta para validar. Las cifras de competidores y de APIs
 > vienen de fuentes públicas de terceros: confírmalas en las páginas oficiales antes de fijar precios.
@@ -24,10 +24,10 @@ Reels verticales con acabado profesional en tres toques, para comercios y creado
 | Reelify | **Sí, dos veces en el mismo nicho** | [Reelify AI para Shopify](https://apps.shopify.com/reelify-ai) (videos de producto con voces, desde 19 USD/mes) y [Reelify AI, clipper para Mac](https://www.producthunt.com/products/reelify-ai-2/launches). Evitarlo: confusión y riesgo de marca. |
 | ReelForge AI | Sí | reelforgeai.io |
 | Reelo | Sí | reelo-web.pages.dev |
-| **Reelámpago** | **No se encontró ninguna app** | Sólo usos de la palabra "relámpago" en otros giros (préstamos, "oferta relámpago"). Juego de palabras *reel + relámpago*: rápido, mexicano, fácil de recordar. |
+| **Rielo** | **No se encontró ninguna app** | Sólo usos de la palabra "relámpago" en otros giros (préstamos, "oferta relámpago"). Juego de palabras *reel + relámpago*: rápido, mexicano, fácil de recordar. |
 
 Antes de invertir en marca: buscar en el [MARCia del IMPI](https://marcia.impi.gob.mx/) (clases 9 y 42) y registrar el
-dominio (`reelampago.com` / `.mx`).
+dominio (`rielo.com` / `.mx`).
 
 ## Costos por reel (estimados)
 
@@ -91,7 +91,7 @@ Cuota diaria que se **reinicia a la medianoche** del usuario; las voces con IA s
 
 ## Cómo se simplifica respecto a ReelForge
 
-| ReelForge (herramienta completa) | Reelámpago (producto) |
+| ReelForge (herramienta completa) | Rielo (producto) |
 |---|---|
 | ~40 opciones: estilos, potencias, modelos, llaves, escenas a mano | 4 recetas, 5 campos, 3 decisiones (colores, música, duración) |
 | El usuario pone sus propias llaves de IA | La IA la pone el negocio, medida por plan |

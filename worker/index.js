@@ -1,4 +1,4 @@
-// Reelámpago API (contract sketch, NOT deployed). Cloudflare Worker + KV.
+// Rielo API (contract sketch, NOT deployed). Cloudflare Worker + KV.
 // The business AI key lives only here (secret AI_KEY), never in the app. Every AI call checks the plan and the daily quota first.
 //
 //   POST /api/generate   { token, recipe: 'viral', fields }      → { lines, title }  (spends one AI reel)

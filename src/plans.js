@@ -5,7 +5,7 @@ export const PLANS = {
   gratis: {
     name: 'Gratis', mxn: 0, yearly: 0, daily: 1, ai: 0, voices: 0, maxSecs: 30, res: 720, watermark: true,
     pitch: 'Para probar sin tarjeta.',
-    perks: ['1 reel al día', 'Recetas de producto, promoción y tips', 'Video de hasta 30 s en 720p', 'Con la marca de agua de Reelámpago'],
+    perks: ['1 reel al día', 'Recetas de producto, promoción y tips', 'Video de hasta 30 s en 720p', 'Con la marca de agua de Rielo'],
   },
   creador: {
     name: 'Creador', mxn: 99, yearly: 990, daily: 5, ai: 3, voices: 20, maxSecs: 60, res: 1080, watermark: false,
