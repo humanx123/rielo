@@ -54,3 +54,14 @@ test('every paid plan keeps a margin even if used to the limit', () => {
   for (const id of ['creador', 'pro', 'negocio']) assert.ok(worstCase(id).margin > 40, `${id} ${JSON.stringify(worstCase(id))}`);
   assert.ok(PLANS.pro.daily > PLANS.creador.daily);
 });
+
+import { looksOf, LOOK_ORDER } from '../src/plans.js';
+test('cada plan tiene estilos según su nivel', () => {
+  const n = (plan) => looksOf({ plan, day: '1970-01-01' }).length;
+  assert.equal(n('gratis'), 3);
+  assert.equal(n('creador'), 8);
+  assert.equal(n('pro'), 14);
+  assert.equal(n('negocio'), 20);
+  assert.equal(LOOK_ORDER.length, 20);
+  assert.equal(new Set(LOOK_ORDER).size, 20);
+});

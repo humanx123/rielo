@@ -3,26 +3,30 @@
 
 export const PLANS = {
   gratis: {
-    name: 'Gratis', mxn: 0, yearly: 0, daily: 1, ai: 0, voices: 0, maxSecs: 30, res: 720, watermark: true,
+    name: 'Gratis', mxn: 0, yearly: 0, looks: 3, daily: 1, ai: 0, voices: 0, maxSecs: 30, res: 720, watermark: true,
     pitch: 'Para probar sin tarjeta.',
-    perks: ['1 reel al día', 'Recetas de producto, promoción y tips', 'Video de hasta 30 s en 720p', 'Con la marca de agua de Rielo'],
+    perks: ['1 reel al día', '3 estilos de animación', 'Recetas de producto, promoción y tips', 'Video de hasta 30 s en 720p', 'Con la marca de agua de Rielo'],
   },
   creador: {
-    name: 'Creador', mxn: 99, yearly: 990, daily: 5, ai: 3, voices: 20, maxSecs: 60, res: 1080, watermark: false,
+    name: 'Creador', mxn: 99, yearly: 990, looks: 8, daily: 5, ai: 3, voices: 20, maxSecs: 60, res: 1080, watermark: false,
     pitch: 'Para publicar todos los días.',
-    perks: ['5 reels al día', '3 de ellos con guion por IA', '20 voces con IA al mes', 'Hasta 60 s en 1080p, sin marca de agua'],
+    perks: ['5 reels al día', '8 estilos de animación', '3 de ellos con guion por IA', '20 voces con IA al mes', 'Hasta 60 s en 1080p, sin marca de agua'],
   },
   pro: {
-    name: 'Pro', mxn: 249, yearly: 2490, daily: 15, ai: 10, voices: 40, maxSecs: 90, res: 1080, watermark: false, sources: true, brand: true,
+    name: 'Pro', mxn: 249, yearly: 2490, looks: 14, daily: 15, ai: 10, voices: 40, maxSecs: 90, res: 1080, watermark: false, sources: true, brand: true,
     pitch: 'Para crecer con variedad.', best: true,
-    perks: ['15 reels al día', '10 con IA y fuentes reales', '40 voces con IA al mes', 'Tu logo y tus colores en cada reel'],
+    perks: ['15 reels al día', '14 estilos de animación', '10 con IA y fuentes reales', '40 voces con IA al mes', 'Tu logo y tus colores en cada reel'],
   },
   negocio: {
-    name: 'Negocio', mxn: 599, yearly: 5990, daily: 40, ai: 25, voices: 120, maxSecs: 90, res: 1080, watermark: false, sources: true, brand: true, brands: 3, seats: 3,
+    name: 'Negocio', mxn: 599, yearly: 5990, looks: 20, daily: 40, ai: 25, voices: 120, maxSecs: 90, res: 1080, watermark: false, sources: true, brand: true, brands: 3, seats: 3,
     pitch: 'Para agencias y varias sucursales.',
-    perks: ['40 reels al día', '25 con IA', '120 voces con IA al mes', '3 marcas y 3 personas en el equipo'],
+    perks: ['40 reels al día', 'Los 20 estilos de animación', '25 con IA', '120 voces con IA al mes', '3 marcas y 3 personas en el equipo'],
   },
 };
+
+// Animation styles, in the order they unlock: each plan gets the first `looks` of this list.
+export const LOOK_ORDER = ['limpio', 'cinetica', 'comic', 'pizarra', 'neon', 'suizo', 'minimal', 'libreta', 'crayon', 'papel', 'acuarela', 'arcade', 'terminal', 'synthwave', 'vhs', 'plano', 'tresd', 'cristal', 'espacio', 'microscopio'];
+export const looksOf = (state) => LOOK_ORDER.slice(0, planOf(state).looks);
 
 // One-time packs: extra reels that never expire and are spent after the day's quota. They also unlock AI.
 export const PACKS = [

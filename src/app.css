@@ -67,3 +67,5 @@
   .cuota .medidor { display: none; }
   .telefono-app { width: min(240px, 62vw); }
 }
+
+.opcion.bloqueado { opacity: .55; }

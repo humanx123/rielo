@@ -1,7 +1,8 @@
 // The simple app: recipe → five fields → style → MP4. Quota and plan come from plans.js; the account is simulated.
 import { THEMES, W, H } from './engine/renderer.js';
 import { exportMp4, canExport } from './engine/exporter.js';
-import { PLANS, PACKS, planOf, check, spend, buy, left, resetLabel, reasonText, price } from './plans.js';
+import { PLANS, PACKS, planOf, check, spend, buy, left, resetLabel, reasonText, price, looksOf, LOOK_ORDER } from './plans.js';
+import { LOOKS as ESTILOS } from './engine/looks.js';
 import { RECIPES, build, viralAI, lengthOf } from './recipes.js';
 import { load, save, reset } from './account.js';
 import { player } from './demo.js';
@@ -83,19 +84,24 @@ $('#ia-btn').addEventListener('click', async () => {
 });
 
 // ── step 3: style ──
-const LOOKS = [['limpio', 'Limpia'], ['cinetica', 'Cinética'], ['comic', 'Cómic'], ['pizarra', 'Pizarra']];
+// The saved style, or Limpio when the current plan no longer includes it.
+const effLook = () => (new Set(looksOf(load())).has(cfgStore.look) ? cfgStore.look : 'limpio');
 function renderStyle() {
   const theme = cfgStore.theme || RECIPES[kind].theme;
   $('#colores').innerHTML = Object.entries(THEMES).map(([id, t]) => `<button type="button" class="color" role="radio" aria-checked="${id === theme}" aria-label="${esc(t.name)}" title="${esc(t.name)}" data-theme="${id}"
     style="background: linear-gradient(135deg, ${t.bg} 0 45%, ${t.accent} 45% 75%, ${t.glow2} 75%)"></button>`).join('');
-  $('#looks').innerHTML = LOOKS.map(([id, n]) => `<button type="button" class="opcion" role="radio" aria-checked="${id === cfgStore.look}" data-look="${id}">${n}</button>`).join('');
+  const alcance = new Set(looksOf(load()));
+  $('#looks').innerHTML = LOOK_ORDER.map((id) => { const n = ESTILOS[id]?.name || id, ok = alcance.has(id); return `<button type="button" class="opcion${ok ? '' : ' bloqueado'}" role="radio" aria-checked="${id === cfgStore.look}" data-look="${id}" ${ok ? '' : 'aria-disabled="true" title="Disponible en un plan superior"'}>${ok ? '' : '🔒 '}${esc(n)}</button>`; }).join('') + (alcance.size < LOOK_ORDER.length ? `<p class="nota">Tu plan incluye ${alcance.size} de ${LOOK_ORDER.length} estilos. <a href="../#precios">Ver planes</a></p>` : '');
   $('#musica').innerHTML = [['si', '🎵 Con música'], ['no', 'Sin música']].map(([id, n]) => `<button type="button" class="opcion" role="radio" aria-checked="${id === cfgStore.music}" data-music="${id}">${n}</button>`).join('');
 }
 document.querySelector('.paso:nth-of-type(3)').addEventListener('click', (e) => {
   const t = e.target.closest('[data-theme],[data-look],[data-music]');
   if (!t) return;
   if (t.dataset.theme) cfgStore.theme = t.dataset.theme;
-  if (t.dataset.look) cfgStore.look = t.dataset.look;
+  if (t.dataset.look) {
+    if (!new Set(looksOf(load())).has(t.dataset.look)) { say('Ese estilo es de un plan superior. Puedes probarlo en Pro o Negocio.', true); return; }
+    cfgStore.look = t.dataset.look;
+  }
   if (t.dataset.music) cfgStore.music = t.dataset.music;
   keep(); renderStyle(); refresh();
 });
@@ -114,7 +120,7 @@ function refresh() {
   proj = current();
   const theme = cfgStore.theme || proj.theme;
   const images = photo && proj.photoAt >= 0 ? Object.assign([], { [proj.photoAt]: photo }) : [];
-  view.show(proj, { theme, look: cfgStore.look, images });
+  view.show(proj, { theme, look: effLook(), images });
   const secs = lengthOf(proj), max = planOf(state).maxSecs;
   $('#datos-reel').textContent = `${proj.board.length} escenas, ${secs} s${secs > max ? ` (tu plan permite ${max} s)` : ''}. Toca el video para pausar.`;
   $('#descarga').hidden = true;
@@ -139,7 +145,7 @@ $('#exportar').addEventListener('click', async () => {
   $('#exportar').hidden = true; $('#progreso').hidden = false; say('');
   try {
     const blob = await exportMp4(proj, {
-      theme, look: cfgStore.look, images, music: cfgStore.music === 'si' ? 0.16 : 0, score: proj.score,
+      theme, look: effLook(), images, music: cfgStore.music === 'si' ? 0.16 : 0, score: proj.score,
       maxRes: p.res, overlay: p.watermark ? watermark : undefined,
     }, {
       signal: abort.signal,
