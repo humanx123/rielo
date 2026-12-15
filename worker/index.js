@@ -11,6 +11,21 @@
 import { check, spend, buy, left, fresh } from '../src/plans.js';
 import { viralPrompt } from '../src/prompt.js';
 
+// Skills: Claude Code skill text (SKILL.md + its .md references) uploaded to KV as `skill:<name>` by worker/skills-sync.mjs.
+// They are not in git; the Worker sends them to the model as system instructions. Cached per isolate.
+const skillCache = new Map();
+async function skillText(env) {
+  const names = String(env.SKILLS || 'rf-viral-hooks').split(',').map(s => s.trim()).filter(Boolean);
+  const parts = [];
+  for (const n of names) {
+    if (!skillCache.has(n)) skillCache.set(n, (await env.ACCOUNTS.get(`skill:${n}`)) || '');
+    if (skillCache.get(n)) parts.push(`### Skill ${n}\n${skillCache.get(n)}`);
+  }
+  return parts.join('\n\n');
+}
+// Model by plan: paid plans get the stronger model. 'auto' lets FreeLLMAPI walk its fallback chain.
+const modelFor = (env, plan) => (plan === 'pro' || plan === 'negocio') ? (env.MODEL_PRO || env.MODEL_DEFAULT || 'auto') : (env.MODEL_DEFAULT || 'auto');
+
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' } });
 
 async function account(env, token) {
@@ -36,10 +51,13 @@ export default {
       if (!s) return json({ error: 'Inicia sesión' }, 401);
       const c = check(s, { ai: true });
       if (!c.ok) return json({ error: 'Sin reels con IA por hoy', reason: c.reason }, 402);
+      const skills = await skillText(env);
+      const messages = [{ role: 'user', content: viralPrompt(String(fields.tema || '').slice(0, 200), String(fields.cuenta || '').slice(0, 40)) }];
+      if (skills) messages.unshift({ role: 'system', content: `Eres el guionista de Rielo. Aplica estas guías al escribir; adapta los ejemplos al español de México y no inventes datos.\n\n${skills}` });
       const r = await fetch(`${env.AI_URL}/v1/chat/completions`, {
         method: 'POST',
         headers: { authorization: `Bearer ${env.AI_KEY}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ model: 'auto', temperature: 0.7, messages: [{ role: 'user', content: viralPrompt(String(fields.tema || '').slice(0, 200), String(fields.cuenta || '').slice(0, 40)) }] }),
+        body: JSON.stringify({ model: modelFor(env, s.plan), temperature: 0.7, messages }),
       });
       if (!r.ok) return json({ error: 'La IA no respondió, no se descontó nada' }, 502);
       const text = (await r.json()).choices?.[0]?.message?.content || '';

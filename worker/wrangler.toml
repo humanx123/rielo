@@ -10,3 +10,10 @@ id = "REPLACE_WITH_KV_ID"
 # wrangler secret put AI_KEY      (paid key of the router / provider)
 # wrangler secret put AI_URL      (e.g. https://your-freellmapi.example.com)
 # wrangler secret put PAY_SECRET  (payment webhook signature)
+
+[vars]
+# Skills uploaded to KV with `node skills-sync.mjs --local|--remote <names>`, comma separated.
+SKILLS = "rf-viral-hooks"
+# FreeLLMAPI model ids. "auto" walks the dashboard's fallback chain; set a specific id to pin a model.
+MODEL_DEFAULT = "auto"
+MODEL_PRO = "auto"
