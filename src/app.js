@@ -3,7 +3,7 @@ import { THEMES, W, H } from './engine/renderer.js';
 import { exportMp4, canExport } from './engine/exporter.js';
 import { PLANS, PACKS, planOf, check, spend, buy, left, resetLabel, reasonText, price, looksOf, LOOK_ORDER } from './plans.js';
 import { LOOKS as ESTILOS } from './engine/looks.js';
-import { RECIPES, build, viralAI, lengthOf } from './recipes.js';
+import { RECIPES, build, project, viralAI, lengthOf } from './recipes.js';
 import { load, save, reset } from './account.js';
 import { player } from './demo.js';
 
@@ -18,6 +18,9 @@ let kind = 'producto';
 let photo = null; // ImageBitmap of the product photo
 let aiProject = null; // last script written by the AI (or the sample) for the viral recipe
 let proj = null;
+let scenes = null; // manual edits of the scenes; null = follow the recipe or the AI script
+const SHOWS = [['titular', 'Titular'], ['pregunta', 'Pregunta'], ['palabras', 'Palabras'], ['cifra', 'Cifra'], ['dato', 'Dato'], ['cita', 'Cita'], ['foto', 'Foto'], ['pausa', 'Pausa']];
+const MIN_ESCENAS = 3, MAX_ESCENAS = 12;
 
 const watermark = (ctx) => {
   if (!planOf(state).watermark) return;
@@ -50,8 +53,8 @@ function renderRecipes() {
 $('#recetas').addEventListener('click', (e) => {
   const b = e.target.closest('[data-k]');
   if (!b || b.dataset.k === kind) return;
-  kind = b.dataset.k; aiProject = null; cfgStore.theme = null;
-  renderRecipes(); renderFields(); renderStyle(); refresh();
+  kind = b.dataset.k; aiProject = null; cfgStore.theme = null; scenes = null;
+  renderRecipes(); renderFields(); renderStyle(); renderScenes(); refresh();
 });
 
 // ── step 2: fields ──
@@ -78,8 +81,9 @@ $('#ia-btn').addEventListener('click', async () => {
   try {
     if (cfgStore.baseUrl) aiProject = await viralAI({ baseUrl: cfgStore.baseUrl, apiKey: cfgStore.apiKey, model: 'auto', timeout: 90 }, fields());
     else { await new Promise((r) => setTimeout(r, 900)); aiProject = build('viral', fields()); }
+    scenes = null;
     say(cfgStore.baseUrl ? 'Guion listo.' : 'Guion de ejemplo listo (IA simulada).');
-    refresh();
+    renderScenes(); refresh();
   } catch (err) { say(err.message, true); } finally { b.disabled = false; b.textContent = '⚡ Escribir el guion con IA'; }
 });
 
@@ -108,14 +112,70 @@ document.querySelector('.paso:nth-of-type(3)').addEventListener('click', (e) => 
 
 // ── preview ──
 let timer = 0;
-$('#form').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(refresh, 350); });
+$('#form').addEventListener('input', (e) => {
+  if (e.target.closest('#escenas')) return;
+  scenes = null;
+  clearTimeout(timer); timer = setTimeout(() => { renderScenes(); refresh(); }, 350);
+});
 $('#form').addEventListener('submit', (e) => e.preventDefault());
 $('#preview').addEventListener('click', () => (view.paused ? view.play() : view.pause()));
 
-function current() {
-  const p = kind === 'viral' ? aiProject || build('viral', fields()) : build(kind, fields(), { photo });
-  return p;
+// The project the recipe or the AI would make, before any manual scene edits.
+function baseProj() {
+  return kind === 'viral' ? aiProject || build('viral', fields()) : build(kind, fields(), { photo });
 }
+function current() {
+  const base = baseProj();
+  if (!scenes) return base;
+  return project(scenes, { mood: base.mood, theme: base.theme, title: base.title, photo, photoAt: base.photoAt });
+}
+function renderScenes() {
+  const rows = scenes || baseProj().board;
+  const opciones = (show) => [...SHOWS, ...(SHOWS.some(([v]) => v === show) ? [] : [[show, show]])]
+    .map(([v, n]) => `<option value="${v}"${v === show ? ' selected' : ''}>${esc(n)}</option>`).join('');
+  $('#escenas').innerHTML = rows.map((s, i) => `<div class="escena" data-i="${i}">
+      <span class="escena-n">${i + 1}</span>
+      <textarea data-f="text" rows="2" maxlength="140" aria-label="Texto de la escena ${i + 1}">${esc(s.text)}</textarea>
+      <select data-f="show" aria-label="Tipo de la escena ${i + 1}">${opciones(s.show)}</select>
+      <div class="escena-acc">
+        <button type="button" class="mini" data-act="up" aria-label="Subir" ${i === 0 ? 'disabled' : ''}>↑</button>
+        <button type="button" class="mini" data-act="down" aria-label="Bajar" ${i === rows.length - 1 ? 'disabled' : ''}>↓</button>
+        <button type="button" class="mini" data-act="del" aria-label="Quitar" ${rows.length <= MIN_ESCENAS ? 'disabled' : ''}>✕</button>
+      </div>
+    </div>`).join('');
+  $('#escena-add').disabled = rows.length >= MAX_ESCENAS;
+}
+function ensureScenes() {
+  if (!scenes) scenes = baseProj().board.map(({ text, show, headline, value, label, secs }) => ({ text, show, headline, value, label, secs }));
+}
+$('#escenas').addEventListener('input', (e) => {
+  if (e.target.dataset.f !== 'text') return;
+  ensureScenes();
+  scenes[+e.target.closest('.escena').dataset.i].text = e.target.value;
+  clearTimeout(timer); timer = setTimeout(refresh, 350);
+});
+$('#escenas').addEventListener('change', (e) => {
+  if (e.target.dataset.f !== 'show') return;
+  ensureScenes();
+  scenes[+e.target.closest('.escena').dataset.i].show = e.target.value;
+  refresh();
+});
+$('#escenas').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  ensureScenes();
+  const i = +b.closest('.escena').dataset.i, act = b.dataset.act;
+  if (act === 'del' && scenes.length > MIN_ESCENAS) scenes.splice(i, 1);
+  if (act === 'up' && i > 0) [scenes[i - 1], scenes[i]] = [scenes[i], scenes[i - 1]];
+  if (act === 'down' && i < scenes.length - 1) [scenes[i + 1], scenes[i]] = [scenes[i], scenes[i + 1]];
+  renderScenes(); refresh();
+});
+$('#escena-add').addEventListener('click', () => {
+  ensureScenes();
+  if (scenes.length >= MAX_ESCENAS) return;
+  scenes.splice(scenes.length - 1, 0, { text: 'Nueva frase', show: 'titular' });
+  renderScenes(); refresh();
+});
 function refresh() {
   proj = current();
   const theme = cfgStore.theme || proj.theme;
@@ -226,5 +286,5 @@ $('#motor-key').value = cfgStore.apiKey;
 $('#motor-url').addEventListener('change', (e) => { cfgStore.baseUrl = e.target.value.trim(); keep(); renderFields(); });
 $('#motor-key').addEventListener('change', (e) => { cfgStore.apiKey = e.target.value.trim(); keep(); });
 
-renderQuota(); renderRecipes(); renderFields(); renderStyle(); refresh();
+renderQuota(); renderRecipes(); renderFields(); renderStyle(); renderScenes(); refresh();
 setInterval(renderQuota, 60000);

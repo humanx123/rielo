@@ -79,3 +79,13 @@
 .precio-app { font-size: 1.6rem; font-weight: 800; margin: 0; }
 .precio-app small { font-size: .8rem; font-weight: 500; }
 .plan-app .boton { margin-top: auto; }
+
+.escenas { display: grid; gap: .6rem; }
+.escena { display: grid; grid-template-columns: auto 1fr auto; gap: .5rem; align-items: start; border: 2px solid var(--tinta); border-radius: var(--r-letrero); padding: .5rem; background: var(--blanco); }
+.escena-n { font-family: var(--display); font-weight: 800; min-width: 1.4rem; text-align: center; padding-top: .4rem; }
+.escena textarea { width: 100%; font: inherit; resize: vertical; min-width: 0; }
+.escena select { font: inherit; max-width: 9rem; }
+.escena-acc { display: flex; flex-direction: column; gap: .25rem; }
+.mini { width: 2rem; height: 2rem; padding: 0; border: 2px solid var(--tinta); border-radius: 8px; background: var(--blanco); cursor: pointer; }
+.mini:disabled { opacity: .35; cursor: not-allowed; }
+@media (max-width: 560px) { .escena { grid-template-columns: auto 1fr; } .escena select { grid-column: 2; max-width: none; } .escena-acc { grid-column: 2; flex-direction: row; } }
