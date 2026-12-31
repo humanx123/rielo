@@ -18,6 +18,6 @@ export class Limiter extends DurableObject {
   /** Today's counters, without the per-IP ones. */
   async usage(day) {
     const all = await this.ctx.storage.list();
-    return all.get('day') === day ? Object.fromEntries([...all].filter(([k]) => k === 'demo' || k.startsWith('modelo:'))) : {};
+    return all.get('day') === day ? Object.fromEntries([...all].filter(([k]) => k === 'demo' || k === 'agotado' || k.startsWith('modelo:'))) : {};
   }
 }

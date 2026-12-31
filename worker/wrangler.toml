@@ -29,7 +29,7 @@ new_sqlite_classes = ["Limiter"]
 tag = "v2"
 new_sqlite_classes = ["Account"]
 
-# Optional paid providers, one secret each: wrangler secret put DEEPSEEK_API_KEY | GROQ_API_KEY | GEMINI_API_KEY | OPENROUTER_API_KEY
+# Optional paid providers, one secret each: wrangler secret put DEEPSEEK_API_KEY | GROQ_API_KEY | … (router.js), or save them in the panel
 # Then add "provider:model" to the chain. Providers without a secret are skipped.
 # Admin panel (/admin): wrangler secret put ADMIN_KEY (the password) and CONFIG_KEY (encrypts provider keys; changing it loses them).
 # The panel's settings override the vars below.
@@ -40,8 +40,11 @@ new_sqlite_classes = ["Account"]
 SITE = "https://rielo.mdatosinfo.workers.dev"
 # Skills uploaded to KV with `node skills-sync.mjs --local|--remote <names>`, comma separated.
 SKILLS = "rf-viral-hooks"
-AI_CHAIN = "workers-ai:@cf/openai/gpt-oss-120b, workers-ai:@cf/meta/llama-3.3-70b-instruct-fp8-fast, workers-ai:@cf/mistralai/mistral-small-3.1-24b-instruct"
+AI_CHAIN = "workers-ai:@cf/google/gemma-4-26b-a4b-it, workers-ai:@cf/openai/gpt-oss-120b, workers-ai:@cf/mistralai/mistral-small-3.1-24b-instruct"
 AI_CHAIN_PRO = ""
+# Fusion, for paid scripts: the writers answer at the same time and the judge makes the final script. Empty = off.
+AI_FUSION = "workers-ai:@cf/openai/gpt-oss-120b, workers-ai:@cf/google/gemma-4-26b-a4b-it, workers-ai:@cf/mistralai/mistral-small-3.1-24b-instruct"
+AI_JUDGE = "workers-ai:@cf/openai/gpt-oss-120b"
 # Public demo caps. About 40 scripts fit in Workers AI's free daily allowance (10,000 neurons).
 DEMO_PER_IP = "5"
 DEMO_PER_DAY = "40"

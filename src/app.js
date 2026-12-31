@@ -1,12 +1,13 @@
 // The simple app: recipe → five fields → style → MP4. The free quota lives in this browser; paid reels in the Worker (shop.js).
-import { THEMES, W, H } from './engine/renderer.js';
+import { THEMES, W, H, drawFrame } from './engine/renderer.js';
+import { TEMPLATES, fillArt, autoArt } from './engine/illus.js';
+import { PALETTES, PROP_NAMES } from './engine/props.js';
 import { exportMp4, canExport } from './engine/exporter.js';
 import { PACKS, PACK_SECS, planOf, check, spend, left, resetLabel, reasonText, price, looksOf, LOOK_ORDER } from './plans.js';
 import { LOOKS as ESTILOS } from './engine/looks.js';
 import { publicar } from './publish.js';
-import { variantesGancho } from './hooks.js';
 import { loadReels, guardar, cambiar, quitar, ESTADOS } from './production.js';
-import { RECIPES, build, project, viralAI, viralRielo, lengthOf } from './recipes.js';
+import { RECIPES, build, project, dress, guionPropio, guionRielo, lengthOf } from './recipes.js';
 import { load, save } from './account.js';
 import { modo, comprar, saldo, gastar, reclamar, codigo, ponCodigo } from './shop.js';
 import { player } from './demo.js';
@@ -15,16 +16,20 @@ import { API } from './api.js';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const SETTINGS = 'rielo.settings';
-const cfgStore = { ...{ theme: null, look: 'limpio', music: 'si', baseUrl: '', apiKey: '' }, ...JSON.parse(localStorage.getItem(SETTINGS) || '{}') };
+const cfgStore = { ...{ formato: 'ilustrado', pal: null, theme: null, look: 'limpio', music: 'si', baseUrl: '', apiKey: '' }, ...JSON.parse(localStorage.getItem(SETTINGS) || '{}') };
 const keep = () => localStorage.setItem(SETTINGS, JSON.stringify(cfgStore));
 
 let state = load();
 let kind = 'producto';
 let photo = null; // ImageBitmap of the product photo
-let aiProject = null; // last script written by the AI (or the sample) for the viral recipe
+let aiProject = null; // last script written by the AI for this recipe; null = the recipe's own script
 let proj = null;
 let scenes = null; // manual edits of the scenes; null = follow the recipe or the AI script
 const SHOWS = [['titular', 'Titular'], ['pregunta', 'Pregunta'], ['palabras', 'Palabras'], ['cifra', 'Cifra'], ['dato', 'Dato'], ['cita', 'Cita'], ['foto', 'Foto'], ['pausa', 'Pausa']];
+const PLANTILLAS = { solo: 'Un dibujo', contra: 'Uno y otro', entra: 'Entra en', cambio: 'Se transforma', choque: 'Chocan', escudo: 'Lo protege', rodea: 'Lo rodean', lupa: 'Con lupa', conteo: 'Conteo', numero: 'Cifra grande', barras: 'Barras', pasos: 'Pasos', lista: 'Lista', tiempo: 'Línea de tiempo', globo: 'Dice algo' };
+const ACENTOS = { bebe: 'bebé', cientifica: 'científica', corazon: 'corazón', rinon: 'riñón', estomago: 'estómago', oido: 'oído', testiculo: 'testículo', embrion: 'embrión', celula: 'célula', celula_t: 'célula T', celula_mala: 'célula mala', globulo_rojo: 'glóbulo rojo', adn: 'ADN', proteina: 'proteína', molecula: 'molécula', maquina: 'máquina', termometro: 'termómetro', raton: 'ratón', arbol: 'árbol', microplasticos: 'microplásticos', telefono: 'teléfono', cafe: 'café', fabrica: 'fábrica', lapiz: 'lápiz', explosion: 'explosión', camion: 'camión', balon: 'balón', megafono: 'megáfono', tardigrado: 'tardígrado' };
+const DIBUJOS = PROP_NAMES.map((n) => [n, (ACENTOS[n] || n).replace(/^./, (c) => c.toUpperCase()).replace(/_/g, ' ')]).sort((a, b) => a[1].localeCompare(b[1], 'es'));
+const ilustrado = () => cfgStore.formato === 'ilustrado';
 const MIN_ESCENAS = 3, MAX_ESCENAS = 12;
 
 let tienda = null; // 'live' | 'test' | null while payments are closed
@@ -62,7 +67,7 @@ function renderRecipes() {
 $('#recetas').addEventListener('click', (e) => {
   const b = e.target.closest('[data-k]');
   if (!b || b.dataset.k === kind) return;
-  kind = b.dataset.k; aiProject = null; cfgStore.theme = null; scenes = null;
+  kind = b.dataset.k; aiProject = null; cfgStore.theme = null; cfgStore.pal = null; scenes = null;
   renderRecipes(); renderFields(); renderStyle(); renderScenes(); refresh();
 });
 
@@ -72,8 +77,15 @@ function renderFields() {
   $('#receta-hint').textContent = r.ai ? 'Escribe el tema y tu cuenta. La IA arma el guion y tú lo revisas.' : 'Ya viene un ejemplo: cámbialo por los datos de tu negocio.';
   $('#campos').innerHTML = r.fields.map(([id, label, ph]) => `<label class="campo"><span>${esc(label)}</span><input name="${id}" value="${esc(ph)}" maxlength="90" /></label>`).join('');
   $('#foto-campo').hidden = !r.photo;
-  $('#ia-zona').hidden = !r.ai;
-  if (r.ai) $('#ia-nota').textContent = cfgStore.baseUrl ? 'Se usará el motor de IA de los ajustes.' : 'La IA está incluida: no configuras nada. Revisa los datos antes de publicar.';
+  renderIa();
+}
+function renderIa(nota) {
+  $('#ia-btn').textContent = aiProject ? '⚡ Escribir otra versión' : RECIPES[kind].ai ? '⚡ Escribir el guion con IA' : '⚡ Mejorar el guion con IA';
+  $('#ia-quitar').hidden = !aiProject || !!RECIPES[kind].ai;
+  $('#ia-nota').textContent = nota || (cfgStore.baseUrl ? 'Se usará el motor de IA de los ajustes.'
+    : aiProject ? 'Revisa los datos antes de publicar. Descargar un reel con IA usa un reel de paquete.'
+      : codigo() ? 'Varios modelos escriben a la vez y un juez arma el mejor guion. Incluye 3 guiones por cada reel de paquete.'
+        : 'Probarlo es gratis, con un límite diario. Descargar un reel con IA usa un reel de paquete.');
 }
 const fields = () => Object.fromEntries([...document.querySelectorAll('#campos input')].map((i) => [i.name, i.value.trim() || i.defaultValue]));
 
@@ -85,44 +97,70 @@ $('#foto').addEventListener('change', async (e) => {
 });
 
 $('#ia-btn').addEventListener('click', async () => {
-  const b = $('#ia-btn');
-  b.disabled = true; b.textContent = 'Escribiendo el guion…';
+  const b = $('#ia-btn'), k = kind, propio = !!cfgStore.baseUrl, fusion = !propio && !!codigo();
+  // What is happening, at the pace it usually takes.
+  const pasos = fusion ? [[0, 'Varios modelos escriben a la vez…'], [22, 'El juez une lo mejor de cada uno…'], [50, 'Revisando los datos…']] : [[0, 'Escribiendo el guion…'], [15, 'Eligiendo los dibujos…'], [35, 'Ya casi…']];
+  const t0 = Date.now(), paso = () => { b.textContent = pasos.findLast(([s]) => Date.now() - t0 >= s * 1000)[1]; };
+  b.disabled = true; $('#recetas').inert = true; paso(); const reloj = setInterval(paso, 1000);
+  let nota;
   try {
-    if (cfgStore.baseUrl) aiProject = await viralAI({ baseUrl: cfgStore.baseUrl, apiKey: cfgStore.apiKey, model: 'auto', timeout: 90 }, fields());
-    else aiProject = await viralRielo(API, fields(), codigo());
+    aiProject = propio ? await guionPropio({ baseUrl: cfgStore.baseUrl, apiKey: cfgStore.apiKey, model: 'auto', timeout: 90 }, k, fields()) : await guionRielo(API, k, fields(), codigo());
     scenes = null;
-    say('Guion listo.');
+    nota = `Guion listo${aiProject.fusion ? `: lo mejor de ${aiProject.fusion} modelos` : ''}. Revisa los datos antes de publicar. Descargarlo usa un reel de paquete.`;
     renderScenes(); refresh();
-  } catch (err) { say(err.message, true); } finally { b.disabled = false; b.textContent = '⚡ Escribir el guion con IA'; }
+  } catch (err) { nota = err.message; } finally { clearInterval(reloj); b.disabled = false; $('#recetas').inert = false; renderIa(nota); }
 });
+$('#ia-quitar').addEventListener('click', () => { aiProject = null; scenes = null; renderIa(); renderScenes(); refresh(); });
 
 // ── step 3: style ──
 // The saved style, or Limpio when the current plan no longer includes it.
 const effLook = () => (new Set(looksOf(load())).has(cfgStore.look) ? cfgStore.look : 'limpio');
 function renderStyle() {
-  const theme = cfgStore.theme || RECIPES[kind].theme;
-  $('#colores').innerHTML = Object.entries(THEMES).map(([id, t]) => `<button type="button" class="color" role="radio" aria-checked="${id === theme}" aria-label="${esc(t.name)}" title="${esc(t.name)}" data-theme="${id}"
+  const theme = cfgStore.theme || RECIPES[kind].theme, pal = cfgStore.pal || proj?.pal || RECIPES[kind].pal;
+  $('#formatos').innerHTML = [['ilustrado', 'Ilustrado', 'Dibujos que actúan cada frase'], ['letras', 'Letras', 'Texto en movimiento']].map(([id, n, d]) => `<button type="button" class="formato" role="radio" aria-checked="${id === cfgStore.formato}" data-formato="${id}"><canvas data-mini="${id}" width="162" height="288" aria-hidden="true"></canvas><span><strong>${n}</strong><small>${d}</small></span></button>`).join('');
+  $('#looks-grupo').hidden = ilustrado();
+  $('#colores').innerHTML = ilustrado() ? Object.entries(PALETTES).map(([id, t]) => `<button type="button" class="color" role="radio" aria-checked="${id === pal}" aria-label="${esc(t.name)}" title="${esc(t.name)}" data-pal="${id}"
+    style="background: linear-gradient(135deg, ${t.stops[0]} 0 50%, ${t.a1} 50% 75%, ${t.a2} 75%)"></button>`).join('') : Object.entries(THEMES).map(([id, t]) => `<button type="button" class="color" role="radio" aria-checked="${id === theme}" aria-label="${esc(t.name)}" title="${esc(t.name)}" data-theme="${id}"
     style="background: linear-gradient(135deg, ${t.bg} 0 45%, ${t.accent} 45% 75%, ${t.glow2} 75%)"></button>`).join('');
   const alcance = new Set(looksOf(load()));
-  $('#looks').innerHTML = LOOK_ORDER.map((id) => { const n = ESTILOS[id]?.name || id, ok = alcance.has(id); return `<button type="button" class="opcion${ok ? '' : ' bloqueado'}" role="radio" aria-checked="${id === cfgStore.look}" data-look="${id}" ${ok ? '' : 'aria-disabled="true" title="Próximamente"'}>${ok ? '' : '🔒 '}${esc(n)}</button>`; }).join('') + (alcance.size < LOOK_ORDER.length ? `<p class="nota">Tu plan incluye ${alcance.size} de ${LOOK_ORDER.length} estilos. Los demás llegarán con los planes mensuales.</p>` : '');
+  const look = (id) => { const ok = alcance.has(id); return `<button type="button" class="look${ok ? '' : ' bloqueado'}" role="radio" aria-checked="${id === effLook()}" data-look="${id}" ${ok ? '' : 'aria-disabled="true"'}><canvas data-mini="look:${id}" width="108" height="192" aria-hidden="true"></canvas><span>${esc(ESTILOS[id]?.name || id)}</span></button>`; };
+  const faltan = LOOK_ORDER.filter((id) => !alcance.has(id));
+  $('#looks').innerHTML = `<div class="looks">${LOOK_ORDER.filter((id) => alcance.has(id)).map(look).join('')}</div>${faltan.length ? `<details><summary>Ver ${faltan.length} estilos que vienen</summary><div class="looks">${faltan.map(look).join('')}</div></details>` : ''}`;
+  $('#looks details')?.addEventListener('toggle', pintarMinis);
   $('#musica').innerHTML = [['si', '🎵 Con música'], ['no', 'Sin música']].map(([id, n]) => `<button type="button" class="opcion" role="radio" aria-checked="${id === cfgStore.music}" data-music="${id}">${n}</button>`).join('');
 }
+// Thumbnails: the user's own first scene in each format and look. Drawn when the browser is idle.
+let minis = 0;
+function pintarMinis() {
+  clearTimeout(minis);
+  minis = setTimeout(() => {
+    for (const c of document.querySelectorAll('[data-mini]')) {
+      if (!c.offsetParent) continue;
+      const m = c.dataset.mini, look = m.startsWith('look:') ? m.slice(5) : effLook(), d = vestir(m === 'ilustrado' ? 'ilustrado' : 'letras'), g = c.getContext('2d');
+      g.setTransform(c.width / W, 0, 0, c.height / H, 0, 0);
+      drawFrame(g, d.proj, (d.proj.times[0]?.end || 2) * 0.75, { theme: cfgStore.theme || d.proj.theme, look, images: d.images });
+    }
+  }, 60);
+}
 document.querySelector('.paso:nth-of-type(3)').addEventListener('click', (e) => {
-  const t = e.target.closest('[data-theme],[data-look],[data-music]');
+  const t = e.target.closest('[data-formato],[data-pal],[data-theme],[data-look],[data-music]');
   if (!t) return;
+  if (t.dataset.formato) cfgStore.formato = t.dataset.formato;
+  if (t.dataset.pal) cfgStore.pal = t.dataset.pal;
   if (t.dataset.theme) cfgStore.theme = t.dataset.theme;
   if (t.dataset.look) {
     if (!new Set(looksOf(load())).has(t.dataset.look)) { say('Ese estilo llegará con los planes mensuales.', true); return; }
     cfgStore.look = t.dataset.look;
   }
   if (t.dataset.music) cfgStore.music = t.dataset.music;
-  keep(); renderStyle(); refresh();
+  keep(); renderStyle(); if (t.dataset.formato) renderScenes(); refresh();
 });
 
 // ── preview ──
 let timer = 0;
 $('#form').addEventListener('input', (e) => {
-  if (e.target.closest('#escenas')) return;
+  if (!e.target.closest('#campos')) return;
+  if (aiProject) { renderIa('Cambiaste los datos: corrige las escenas o escribe otra versión.'); return; }
   scenes = null;
   clearTimeout(timer); timer = setTimeout(() => { renderScenes(); refresh(); }, 350);
 });
@@ -130,61 +168,76 @@ $('#form').addEventListener('submit', (e) => e.preventDefault());
 $('#preview').addEventListener('click', () => (view.paused ? view.play() : view.pause()));
 
 // The project the recipe or the AI would make, before any manual scene edits.
-function baseProj() {
-  return kind === 'viral' ? aiProject || build('viral', fields()) : build(kind, fields(), { photo });
-}
+const baseProj = () => aiProject || build(kind, fields());
 function current() {
   const base = baseProj();
-  if (!scenes) return base;
-  return project(scenes, { mood: base.mood, theme: base.theme, title: base.title, photo, photoAt: base.photoAt });
+  return scenes ? project(scenes, base) : base;
 }
+// The current project ready to draw, with the photo and the colours chosen.
+const vestir = (formato = cfgStore.formato) => dress(proj, formato, { photo, pal: cfgStore.pal });
+const artOf = (s, i, n) => fillArt(s.art || autoArt({ ...s, icon: baseProj().hero }, i, n), s);
+const opciones = (list, now) => list.map(([v, n]) => `<option value="${v}"${v === now ? ' selected' : ''}>${esc(n)}</option>`).join('');
 function renderScenes() {
-  const rows = scenes || baseProj().board;
-  const opciones = (show) => [...SHOWS, ...(SHOWS.some(([v]) => v === show) ? [] : [[show, show]])]
-    .map(([v, n]) => `<option value="${v}"${v === show ? ' selected' : ''}>${esc(n)}</option>`).join('');
+  const rows = scenes || baseProj().board, n = rows.length;
+  const tipo = (s, i) => {
+    if (!ilustrado()) return `<select data-f="show" aria-label="Tipo de la escena ${i + 1}">${opciones(SHOWS, s.photo && photo ? 'foto' : s.show)}</select>`;
+    const a = artOf(s, i, n), dos = TEMPLATES[a.t].need.includes('b'), fin = i === n - 1;
+    if (s.photo && photo) return '<span class="nota">Tu foto</span>';
+    return `${fin ? '' : `<select data-f="t" aria-label="Animación de la escena ${i + 1}">${opciones(Object.entries(PLANTILLAS), a.t)}</select>`}
+      ${!fin && a.items && ['pasos', 'lista'].includes(a.t) ? '' : `<select data-f="a" aria-label="Dibujo de la escena ${i + 1}">${opciones(DIBUJOS, a.a)}</select>`}
+      ${dos && !fin ? `<select data-f="b" aria-label="Segundo dibujo de la escena ${i + 1}">${opciones(DIBUJOS, a.b)}</select>` : ''}`;
+  };
   $('#escenas').innerHTML = rows.map((s, i) => `<div class="escena" data-i="${i}">
-      <span class="escena-n">${i + 1}</span>
-      <textarea data-f="text" rows="2" maxlength="140" aria-label="Texto de la escena ${i + 1}">${esc(s.text)}</textarea>
-      <select data-f="show" aria-label="Tipo de la escena ${i + 1}">${opciones(s.show)}</select>
+      <button type="button" class="escena-n" data-act="ver" aria-label="Ver la escena ${i + 1}">${i + 1}</button>
+      <textarea data-f="text" rows="2" maxlength="160" aria-label="Texto de la escena ${i + 1}">${esc(s.text)}</textarea>
+      <div class="escena-tipo">${tipo(s, i)}</div>
       <div class="escena-acc">
         <button type="button" class="mini" data-act="up" aria-label="Subir" ${i === 0 ? 'disabled' : ''}>↑</button>
-        <button type="button" class="mini" data-act="down" aria-label="Bajar" ${i === rows.length - 1 ? 'disabled' : ''}>↓</button>
-        <button type="button" class="mini" data-act="del" aria-label="Quitar" ${rows.length <= MIN_ESCENAS ? 'disabled' : ''}>✕</button>
+        <button type="button" class="mini" data-act="down" aria-label="Bajar" ${i === n - 1 ? 'disabled' : ''}>↓</button>
+        <button type="button" class="mini" data-act="del" aria-label="Quitar" ${n <= MIN_ESCENAS ? 'disabled' : ''}>✕</button>
       </div>
     </div>`).join('');
-  $('#escena-add').disabled = rows.length >= MAX_ESCENAS;
-  const variantes = variantesGancho(baseProj().board[0]?.text); // always from the base script, so the choices stay stable
-  $('#gancho-var').innerHTML = variantes.length ? `<span class="etiqueta">Gancho (prueba A/B):</span>${variantes.map((v, i) => `<button type="button" class="opcion" data-hook="${i}" aria-pressed="${v.texto === rows[0].text}" title="${esc(v.texto)}">${esc(v.nombre)}</button>`).join('')}` : '';
-  window.__variantes = variantes;
+  $('#escena-add').disabled = n >= MAX_ESCENAS;
+  const base = baseProj(), ganchos = base.hooks?.length ? [base.board[0].text, ...base.hooks] : [];
+  $('#gancho-var').innerHTML = ganchos.length ? `<span class="etiqueta">Elige el gancho</span>${ganchos.map((g) => `<button type="button" class="gancho" aria-pressed="${g === rows[0].text}">${esc(g)}</button>`).join('')}` : '';
 }
 $('#gancho-var').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-hook]');
-  if (!b || !window.__variantes) return;
-  ensureScenes();
-  scenes[0].text = window.__variantes[+b.dataset.hook].texto;
+  const b = e.target.closest('.gancho');
+  if (!b) return;
+  ensureScenes(); retext(0, b.textContent);
   renderScenes(); refresh();
-  say('Gancho cambiado. Compara las variantes con trial reels.');
 });
 function ensureScenes() {
-  if (!scenes) scenes = baseProj().board.map(({ text, show, headline, value, label, secs }) => ({ text, show, headline, value, label, secs }));
+  if (!scenes) scenes = baseProj().board.map(({ kind: _, ...s }) => ({ ...s, ...(s.art ? { art: { ...s.art } } : {}) }));
+}
+// New words for a scene: the heading and the figure that came from the old ones no longer apply.
+function retext(i, text) {
+  const s = scenes[i];
+  s.text = text; delete s.headline; delete s.keyword;
+  if (s.art) { delete s.art.head; if (s.art.value && !text.includes(s.art.value)) delete s.art.value; }
+  if (s.show === 'cifra' && s.value && !text.includes(s.value)) { delete s.value; delete s.label; s.show = 'titular'; }
 }
 $('#escenas').addEventListener('input', (e) => {
   if (e.target.dataset.f !== 'text') return;
   ensureScenes();
-  scenes[+e.target.closest('.escena').dataset.i].text = e.target.value;
+  retext(+e.target.closest('.escena').dataset.i, e.target.value);
   clearTimeout(timer); timer = setTimeout(refresh, 350);
 });
 $('#escenas').addEventListener('change', (e) => {
-  if (e.target.dataset.f !== 'show') return;
+  const f = e.target.dataset.f;
+  if (!['show', 't', 'a', 'b'].includes(f)) return;
   ensureScenes();
-  scenes[+e.target.closest('.escena').dataset.i].show = e.target.value;
-  refresh();
+  const i = +e.target.closest('.escena').dataset.i, s = scenes[i];
+  if (f === 'show') s.show = e.target.value; else s.art = fillArt({ ...artOf(s, i, scenes.length), [f]: e.target.value }, s);
+  if (f === 't') renderScenes();
+  refresh(i);
 });
 $('#escenas').addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]');
   if (!b) return;
-  ensureScenes();
   const i = +b.closest('.escena').dataset.i, act = b.dataset.act;
+  if (act === 'ver') { view.seek(proj.times[i].start); return; }
+  ensureScenes();
   if (act === 'del' && scenes.length > MIN_ESCENAS) scenes.splice(i, 1);
   if (act === 'up' && i > 0) [scenes[i - 1], scenes[i]] = [scenes[i], scenes[i - 1]];
   if (act === 'down' && i < scenes.length - 1) [scenes[i + 1], scenes[i]] = [scenes[i], scenes[i + 1]];
@@ -196,14 +249,16 @@ $('#escena-add').addEventListener('click', () => {
   scenes.splice(scenes.length - 1, 0, { text: 'Nueva frase', show: 'titular' });
   renderScenes(); refresh();
 });
-function refresh() {
+// `at`: the scene being edited, so the preview jumps to it.
+function refresh(at = 0) {
   proj = current();
-  const theme = cfgStore.theme || proj.theme;
-  const images = photo && proj.photoAt >= 0 ? Object.assign([], { [proj.photoAt]: photo }) : [];
-  view.show(proj, { theme, look: effLook(), images });
+  const d = vestir();
+  view.show(d.proj, { theme: cfgStore.theme || proj.theme, look: effLook(), images: d.images });
+  if (at) view.seek(proj.times[at].start);
   const secs = lengthOf(proj), max = esPago() ? PACK_SECS : planOf(state).maxSecs;
-  $('#datos-reel').textContent = `${proj.board.length} escenas, ${secs} s${secs > max ? ` (el máximo es ${max} s)` : ''}. Toca el video para pausar.`;
+  $('#datos-reel').textContent = `${proj.board.length} escenas, ${secs} s${secs > max ? ` (el máximo es ${max} s)` : ''}`;
   $('#descarga').hidden = true;
+  pintarMinis();
 }
 
 // ── export ──
@@ -212,20 +267,19 @@ const say = (msg, bad = false) => { const a = $('#aviso'); a.textContent = msg; 
 
 $('#exportar').addEventListener('click', async () => {
   state = load();
-  const ai = kind === 'viral';
-  if (ai && !aiProject) { say('Primero toca «Escribir el guion con IA».', true); return; }
+  const ai = !!aiProject;
+  if (RECIPES[kind].ai && !ai) { say('Primero toca «Escribir el guion con IA».', true); return; }
   const want = { ai, secs: lengthOf(proj), pack: esPago() };
   const c = check(state, want);
   if (!c.ok) { wall(c); return; }
   if (!canExport()) { say('Este navegador no puede crear el video. Usa Chrome o Edge actualizados.', true); return; }
 
-  const pago = c.from === 'pack', res = pago ? 1080 : planOf(state).res, theme = cfgStore.theme || proj.theme;
-  const images = photo && proj.photoAt >= 0 ? Object.assign([], { [proj.photoAt]: photo }) : [];
+  const pago = c.from === 'pack', res = pago ? 1080 : planOf(state).res, theme = cfgStore.theme || proj.theme, d = vestir();
   abort = new AbortController();
   $('#exportar').hidden = true; $('#progreso').hidden = false; say('');
   try {
-    const blob = await exportMp4(proj, {
-      theme, look: effLook(), images, music: cfgStore.music === 'si' ? 0.16 : 0, score: proj.score,
+    const blob = await exportMp4(d.proj, {
+      theme, look: effLook(), images: d.images, music: cfgStore.music === 'si' ? 0.16 : 0, score: proj.score,
       maxRes: res, overlay: pago ? undefined : marca,
     }, {
       signal: abort.signal,
@@ -276,7 +330,7 @@ for (const [lista, aviso] of [['#muro-opciones', '#muro-nota'], ['#paquetes-app'
   const b = e.target.closest('[data-pack]'), nota = $(aviso);
   if (!b) return;
   // The AI script survives the trip to Stripe.
-  if (kind === 'viral' && aiProject) try { sessionStorage.setItem('rielo.guion', JSON.stringify({ tema: fields().tema, project: current() })); } catch { /* not essential */ }
+  if (aiProject) try { sessionStorage.setItem('rielo.guion', JSON.stringify({ kind, fields: fields(), project: aiProject, scenes })); } catch { /* not essential */ }
   b.disabled = true; nota.textContent = 'Abriendo Stripe…';
   try { await comprar(b.dataset.pack); } catch (err) { nota.textContent = err.message; b.disabled = false; }
 });
@@ -289,7 +343,7 @@ $('#usar-codigo').addEventListener('click', async () => {
   try {
     const s = await saldo(t);
     if (!s.packs) throw new Error('Ese código no tiene reels.');
-    ponCodigo(t); $('#codigo').value = '';
+    ponCodigo(t); $('#codigo').value = ''; renderIa();
     await sincronizar(); renderCompra();
     $('#compra-nota').textContent = `Listo: tienes ${s.packs} reels de paquete.`;
   } catch (err) { $('#compra-nota').textContent = err.message; }
@@ -299,7 +353,7 @@ async function sincronizar() {
   let packs = 0;
   if (codigo()) try { packs = (await saldo()).packs; } catch (e) { packs = e.status === 401 ? 0 : load().packs; }
   if (packs === load().packs) return;
-  save({ ...load(), packs }); renderQuota(); refresh();
+  save({ ...load(), packs }); renderQuota(); renderIa(); refresh();
 }
 
 // ── publicar y producción ──
@@ -329,13 +383,13 @@ function renderProduccion() {
   const list = loadReels();
   $('#produccion-vacia').hidden = list.length > 0;
   $('#produccion').innerHTML = list.map((r) => `<li class="reel-prod" data-id="${r.id}">
-      <span class="reel-titulo">${esc(r.title)}</span>
+      ${r.copia ? `<button type="button" class="reel-titulo" data-f="abrir">${esc(r.title)}</button>` : `<span class="reel-titulo">${esc(r.title)}</span>`}
       <select data-f="estado" aria-label="Estado de ${esc(r.title)}">${ESTADOS.map(([v, n]) => `<option value="${v}"${v === r.estado ? ' selected' : ''}>${n}</option>`).join('')}</select>
       ${r.estado === 'programado' ? `<input type="datetime-local" data-f="fecha" value="${esc(r.programado || '')}" aria-label="Fecha de publicación" />` : ''}
       <button type="button" class="mini" data-f="quitar" aria-label="Quitar">✕</button>
     </li>`).join('');
 }
-$('#guardar-reel').addEventListener('click', () => { guardar(proj); renderProduccion(); say('Reel guardado en producción como borrador.'); });
+$('#guardar-reel').addEventListener('click', () => { guardar(proj, { kind, fields: fields(), project: aiProject, scenes, formato: cfgStore.formato, pal: cfgStore.pal, theme: cfgStore.theme }); renderProduccion(); say('Guardado. Lo encuentras abajo, en «Tus reels».'); });
 $('#produccion').addEventListener('change', (e) => {
   const li = e.target.closest('[data-id]');
   if (!li) return;
@@ -346,6 +400,14 @@ $('#produccion').addEventListener('change', (e) => {
 });
 $('#produccion').addEventListener('click', (e) => {
   const li = e.target.closest('[data-id]');
+  if (li && e.target.closest('[data-f="abrir"]')) {
+    const c = loadReels().find((r) => r.id === li.dataset.id)?.copia;
+    if (!c || !Object.hasOwn(RECIPES, c.kind)) return;
+    Object.assign(cfgStore, { formato: c.formato, pal: c.pal, theme: c.theme }); keep();
+    abrir(c); scrollTo({ top: 0, behavior: 'smooth' });
+    say(RECIPES[c.kind].photo ? 'Reel abierto. Si llevaba foto, vuelve a elegirla.' : 'Reel abierto.');
+    return;
+  }
   if (!li || !e.target.closest('[data-f="quitar"]')) return;
   quitar(li.dataset.id); renderProduccion();
 });
@@ -357,13 +419,19 @@ $('#motor-key').value = cfgStore.apiKey;
 $('#motor-url').addEventListener('change', (e) => { cfgStore.baseUrl = e.target.value.trim(); keep(); renderFields(); });
 $('#motor-key').addEventListener('change', (e) => { cfgStore.apiKey = e.target.value.trim(); keep(); });
 
-// A script made on the landing continues here.
+// Opens a reel: a saved one, or a script made on the landing or before going to Stripe.
+function abrir({ kind: k, fields: f, project: p, scenes: s }) {
+  kind = k; aiProject = p || null; scenes = s || null; photo = null; $('#foto').value = '';
+  renderRecipes(); renderFields();
+  for (const i of document.querySelectorAll('#campos input')) if (f?.[i.name]) i.value = f[i.name];
+  refresh(); renderStyle(); renderScenes(); pintarMinis();
+}
 let traido = null;
 try { traido = JSON.parse(sessionStorage.getItem('rielo.guion')); sessionStorage.removeItem('rielo.guion'); } catch { /* start with the example */ }
-if (traido?.project) { kind = 'viral'; aiProject = traido.project; }
-renderQuota(); renderRecipes(); renderFields();
-if (traido?.project) $('#campos input[name="tema"]').value = traido.tema;
-renderStyle(); renderScenes(); refresh();
+renderQuota();
+abrir(traido?.project && Object.hasOwn(RECIPES, traido.kind) ? traido : { kind });
+// The drawings use Nunito: redraw once it has arrived.
+Promise.all(['800 40px Nunito', '900 40px Nunito'].map((f) => document.fonts.load(f))).then(() => { view.redraw(); pintarMinis(); }).catch(() => {});
 setInterval(renderQuota, 60000);
 
 // Back from Stripe, or a payment that was still pending on an earlier visit.

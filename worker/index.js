@@ -1,8 +1,9 @@
 // Rielo API. Cloudflare Worker + KV + Workers AI + Durable Objects (daily limits, one balance per buyer).
 // The AI is part of the product: the app sends a topic, never a key. Every AI call passes a limit first.
 //
-//   POST /api/generate   { token?, fields: { tema, cuenta } }  → { title, lines }
-//        without a buyer code: public demo, capped per IP and for the whole service. With one: 3 scripts per paid reel.
+//   POST /api/generate   { token?, kind?, fields }  → { title, pal, button, lines, hooks, post, hashtags, fusion }
+//        kind: producto | promo | tips | viral. Without a buyer code: public demo on one model, capped per IP and for the
+//        whole service. With one: 3 scripts per paid reel, written by several models and a judge (fusion, router.js).
 //   GET  /api/shop       → { mode: 'live' | 'test' | null }
 //   POST /api/checkout   { pack, token? }  → { url, id }       (Stripe's page; pay.js)
 //   POST /api/claim      { id }            → { token, packs }  (after paying)
@@ -12,10 +13,10 @@
 //
 //   /admin               panel: provider keys, models, limits and usage (admin.js)
 //
-// Models: vars AI_CHAIN and AI_CHAIN_PRO (see router.js).
+// Models: vars AI_CHAIN, AI_CHAIN_PRO, AI_FUSION and AI_JUDGE (see router.js).
 import { dayKey } from '../src/plans.js';
-import { viralPrompt, viralLines } from '../src/prompt.js';
-import { chain, route, parseJson } from './router.js';
+import { cleanFields, guionPrompt, judgePrompt, guion } from '../src/prompt.js';
+import { chain, route, fuse, parseJson } from './router.js';
 import { admin, settings } from './admin.js';
 import { modeOf, validToken, accountOf, checkout, claim, webhook } from './pay.js';
 export { Limiter } from './limiter.js';
@@ -49,9 +50,9 @@ export default {
     if (url.pathname === '/api/shop') return json({ mode: modeOf(await settings(env)) });
 
     if (url.pathname === '/api/generate' && req.method === 'POST') {
-      const { token, fields } = await req.json().catch(() => ({}));
-      const tema = String(fields?.tema || '').trim().slice(0, 200);
-      if (!tema) return json({ error: 'Escribe un tema' }, 400);
+      const { token, fields, kind = 'viral' } = (await req.json().catch(() => null)) || {};
+      const f = cleanFields(kind, fields);
+      if (!f) return json({ error: 'Faltan datos para escribir el guion.' }, 400);
       const cfg = await settings(env), day = dayKey(nowMx()), limiter = env.LIMITER.getByName('global');
       const acct = validToken(cfg, token) ? accountOf(env, token) : null, paid = !!acct && await acct.takeScript();
       if (!paid || token.startsWith('rt_')) { // test purchases cost nothing, so they stay under the demo caps
@@ -61,23 +62,30 @@ export default {
         if (full && paid) await acct.giveBack();
         if (full) return json({ error: full === 'demo' ? 'La demostración con IA llegó a su límite de hoy. Vuelve mañana.' : 'Ya usaste tus guiones de prueba de hoy. Vuelve mañana.', reason: 'demo' }, 429);
       }
-      const skills = await skillText(env);
-      const messages = [{ role: 'user', content: viralPrompt(tema, String(fields.cuenta || '').slice(0, 40)) }];
-      if (skills) messages.unshift({ role: 'system', content: `Eres el guionista de Rielo. Aplica estas guías al escribir; adapta los ejemplos al español de México y no inventes datos.\n\n${skills}` });
+      const user = { role: 'user', content: guionPrompt(kind, f) }, accept = (text) => guion(parseJson(text), kind, f);
+      const plain = { messages: [user], temperature: 0.7, max_tokens: 3500 };
       let out;
       try {
-        out = await route(chainFor(cfg, paid), { messages, temperature: 0.7, max_tokens: 3000 }, cfg, (text) => {
-          const j = parseJson(text);
-          return { title: String(j.title || tema), lines: viralLines(j) };
-        });
+        const writers = paid ? chain(cfg.AI_FUSION, cfg).slice(0, 4) : [];
+        if (writers.length > 1) {
+          // The hook guide is long, so only one writer gets it: it also makes the drafts more different from each other.
+          const skills = await skillText(env);
+          const guided = skills ? { ...plain, messages: [{ role: 'system', content: `Eres el guionista de Rielo. Aplica estas guías al escribir; adapta los ejemplos al español de México y no inventes datos.\n\n${skills}` }, user] } : plain;
+          out = await fuse({ writers, judge: chain(cfg.AI_JUDGE, cfg)[0] || writers[0] }, (i) => (i ? plain : guided),
+            (drafts) => ({ messages: [{ role: 'user', content: judgePrompt(kind, f, drafts.map(({ score, ...d }) => d)) }], temperature: 0.4, max_tokens: 3500 }), cfg, accept).catch((e) => { console.warn('fusion', e.tried || e.message); return null; });
+        }
+        out ||= await route(chainFor(cfg, paid), plain, cfg, accept);
       } catch (e) {
         if (paid) await acct.giveBack();
         console.error('generate', e.tried || e.message);
+        if (String(e.tried).includes('4006')) await limiter.count(day, 'agotado');
         return json({ error: 'La IA no respondió. Intenta otra vez en un momento.' }, 502);
       }
       await limiter.count(day, `modelo:${out.model}`);
       if (out.tried.length) console.warn('fallback', out.tried);
-      return json(out.result);
+      if (String(out.tried).includes('4006')) await limiter.count(day, 'agotado');
+      const { score, ...result } = out.result;
+      return json({ ...result, fusion: out.model.startsWith('fusión') ? out.models.length - 1 : 0 });
     }
 
     const path = /^\/api\/(checkout|claim|me|spend|webhook)$/.exec(url.pathname)?.[1];

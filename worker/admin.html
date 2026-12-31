@@ -12,7 +12,8 @@ header strong { font-size:1.2rem }
 main { max-width:860px; margin:0 auto; padding:1.5rem 1.25rem 4rem }
 #panel { display:grid; gap:2rem }
 #entrar { max-width:380px; margin:12vh auto 0 }
-h1,h2 { margin:0 0 .35rem; line-height:1.15 } h2 { font-size:1.3rem }
+h1,h2 { margin:0 0 .35rem; line-height:1.15 } h2 { font-size:1.3rem } h3 { margin:0 0 .25rem; font-size:1.05rem }
+details > * + * { margin-top:.8rem } summary { cursor:pointer; font-weight:600 }
 p { margin:0 } .nota { color:var(--gris); font-size:.92rem }
 section { background:#fff; border:2px solid var(--tinta); border-radius:10px; padding:1.25rem; display:grid; gap:1rem }
 label { display:grid; gap:.3rem; font-weight:600 }
@@ -46,10 +47,14 @@ ul { margin:0; padding-left:1.1rem; overflow-wrap:anywhere } ul:empty { display:
       <p id="stripe-aviso" role="status"></p>
     </section>
     <section>
-      <div><h2>FreeLLMAPI</h2><p class="nota">Conecta tu servidor FreeLLMAPI. Necesita una dirección pública con https://. Al guardar se prueba y queda primero en la cadena; si falla, responden los demás modelos.</p></div>
+      <div><h2>FreeLLMAPI integrado</h2><p class="nota">Ya funciona dentro de Cloudflare, igual que en laboratorio.ia: Rielo reparte cada guion entre los modelos de abajo y cambia al siguiente si uno falla. No necesitas servidor, PC encendida ni dirección pública.</p></div>
+      <p id="cuota-ia" class="mal" role="status" hidden>Hoy se agotó la cuota gratuita de modelos de Cloudflare. Vuelve a las 00:00 UTC. Para no detenerte, activa Workers Paid o agrega la llave de otro proveedor y un modelo suyo a la cadena.</p>
+      <details><summary>Conectar además un servidor FreeLLMAPI externo (opcional)</summary>
+      <p class="nota">Necesita una dirección pública con https://. Al guardar se prueba y queda primero en la cadena.</p>
       <div class="dos"><label>Dirección<input id="llm-url" type="url" placeholder="https://ia.tudominio.com" autocomplete="off" /></label><label>API global<input id="llm-key" type="password" placeholder="freellmapi-…" autocomplete="off" spellcheck="false" /></label></div>
       <div class="fila"><button id="llm-guardar">Probar y guardar</button><button class="sec" id="llm-quitar">Quitar</button><strong id="llm-estado"></strong></div>
       <p id="llm-aviso" role="status"></p>
+      </details>
       <p class="nota">IP con la que Rielo sale a internet: <strong id="ip">consultando…</strong> Es de Cloudflare, no de tu PC. Es compartida y puede cambiar.</p>
     </section>
     <section>
@@ -60,6 +65,9 @@ ul { margin:0; padding-left:1.1rem; overflow-wrap:anywhere } ul:empty { display:
       <div><h2>Modelos y límites</h2><p class="nota">Un modelo por línea, como proveedor:modelo. Se prueban en orden y, si uno falla, sigue el siguiente. Los que no tienen llave se saltan.</p></div>
       <label>Cadena general<textarea id="chain" spellcheck="false"></textarea></label>
       <label>Cadena para quien compró un paquete (vacía: usa la general)<textarea id="chainPro" spellcheck="false"></textarea></label>
+      <div><h3>Fusión</h3><p class="nota">Para quien compró un paquete: los escritores responden a la vez y el juez arma el guion final con lo mejor de cada uno. Cada guion gasta unas cuatro veces lo que uno normal. Déjala vacía para apagarla.</p></div>
+      <label>Escritores (de 2 a 4)<textarea id="fusion" spellcheck="false"></textarea></label>
+      <label>Juez<input id="judge" type="text" spellcheck="false" autocomplete="off" /></label>
       <div class="dos"><label>Guiones de demo por IP al día<input id="perIp" type="number" min="1" /></label><label>Guiones de demo en total al día<input id="perDay" type="number" min="1" /></label></div>
       <div class="fila"><button id="guardar">Guardar cambios</button><button class="sec" id="probar">Probar los modelos</button></div>
       <ul id="pruebas"></ul>
@@ -119,7 +127,7 @@ async function enter() {
   drawKeys(s.providers); drawStripe(s.stripe);
   $('#llm-url').value = s.llm.url; $('#llm-estado').textContent = s.llm.set ? 'Conectado' : 'Sin conectar'; $('#llm-estado').className = s.llm.set ? 'bien' : ''; $('#llm-quitar').disabled = !s.llm.set;
   api('/ip').then((r) => r.ip).catch(() => null).then((ip) => { $('#ip').textContent = (ip || 'no disponible') + '.'; });
-  $('#chain').value = split(s.chain).join('\n'); $('#chainPro').value = split(s.chainPro).join('\n'); $('#perIp').value = s.perIp; $('#perDay').value = s.perDay;
+  $('#chain').value = split(s.chain).join('\n'); $('#chainPro').value = split(s.chainPro).join('\n'); $('#fusion').value = split(s.fusion).join('\n'); $('#judge').value = s.judge; $('#cuota-ia').hidden = !s.usage.agotado; $('#perIp').value = s.perIp; $('#perDay').value = s.perDay;
 }
 $('#entrar').onsubmit = async (e) => {
   e.preventDefault(); $('#error').textContent = '';
@@ -128,13 +136,13 @@ $('#entrar').onsubmit = async (e) => {
 $('#salir').onclick = async () => { await api('/logout', {}).catch(() => {}); show(false); };
 $('#guardar').onclick = async () => {
   try {
-    await api('/config', { chain: split($('#chain').value).join(', '), chainPro: split($('#chainPro').value).join(', '), perIp: $('#perIp').value, perDay: $('#perDay').value });
+    await api('/config', { chain: split($('#chain').value).join(', '), chainPro: split($('#chainPro').value).join(', '), fusion: split($('#fusion').value).join(', '), judge: $('#judge').value, perIp: $('#perIp').value, perDay: $('#perDay').value });
     say('Guardado. Puede tardar hasta un minuto en aplicarse.');
   } catch (e) { say(e.message, false); }
 };
 $('#probar').onclick = async () => {
   const b = $('#probar'), out = $('#pruebas'); b.disabled = true; out.replaceChildren();
-  for (const model of new Set([...split($('#chain').value), ...split($('#chainPro').value)])) {
+  for (const model of new Set([...split($('#chain').value), ...split($('#chainPro').value), ...split($('#fusion').value), ...split($('#judge').value)])) {
     const li = el('li', { textContent: `${model}: probando…` }); out.append(li);
     try { const r = await api('/test', { model }); li.textContent = `${model}: funciona (${(r.ms / 1000).toFixed(1)} s)`; } catch (e) { li.textContent = `${model}: ${e.message}`; li.className = 'mal'; }
   }

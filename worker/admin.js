@@ -24,7 +24,7 @@ const readConfig = async (env) => (await env.ACCOUNTS.get('config', 'json')) || 
 /** The Worker's env with the panel's settings and keys on top. */
 export async function settings(env) {
   const c = await readConfig(env), out = { ...env };
-  for (const k of ['AI_CHAIN', 'AI_CHAIN_PRO', 'DEMO_PER_IP', 'DEMO_PER_DAY', 'FREELLMAPI_URL']) if (c[k] != null) out[k] = c[k];
+  for (const k of ['AI_CHAIN', 'AI_CHAIN_PRO', 'AI_FUSION', 'AI_JUDGE', 'DEMO_PER_IP', 'DEMO_PER_DAY', 'FREELLMAPI_URL']) if (c[k] != null) out[k] = c[k];
   for (const [p, sealed] of Object.entries(c.keys || {})) {
     if (!PROVIDERS[p]) continue;
     try { out[PROVIDERS[p].secret] = await open(env, sealed); } catch { console.error('No se pudo descifrar la llave de', p); }
@@ -103,7 +103,7 @@ export async function admin(req, env, url, day) {
     const c = await readConfig(env), s = await settings(env);
     return json({
       providers: Object.keys(PROVIDERS).filter((id) => id !== 'freellmapi').map((id) => ({ id, set: !!s[PROVIDERS[id].secret], from: c.keys?.[id] ? 'panel' : env[PROVIDERS[id].secret] ? 'cloudflare' : null })),
-      chain: s.AI_CHAIN, chainPro: s.AI_CHAIN_PRO || '', perIp: Number(s.DEMO_PER_IP), perDay: Number(s.DEMO_PER_DAY),
+      chain: s.AI_CHAIN, chainPro: s.AI_CHAIN_PRO || '', fusion: s.AI_FUSION || '', judge: s.AI_JUDGE || '', perIp: Number(s.DEMO_PER_IP), perDay: Number(s.DEMO_PER_DAY),
       usage: await limiter.usage(day), stripe: modeOf(s), llm: { url: s.FREELLMAPI_URL || '', set: !!s.FREELLMAPI_API_KEY },
     });
   }
@@ -175,13 +175,14 @@ export async function admin(req, env, url, day) {
   }
 
   if (path === '/config' && req.method === 'POST') {
-    const text = String(body.chain || '').trim(), pro = String(body.chainPro || '').trim();
-    const err = chainError(text) || (pro && chainError(pro));
+    const text = String(body.chain || '').trim(), pro = String(body.chainPro || '').trim(), fusion = String(body.fusion || '').trim(), judge = String(body.judge || '').trim();
+    const err = chainError(text) || [pro, fusion, judge].map((t) => t && chainError(t)).find(Boolean);
     if (err) return json({ error: err }, 400);
+    if (fusion && (steps(fusion).length < 2 || steps(fusion).length > 4)) return json({ error: 'La fusión necesita de 2 a 4 escritores. Déjala vacía para apagarla.' }, 400);
     const ip = Number(body.perIp), total = Number(body.perDay);
     if (![ip, total].every((n) => Number.isInteger(n) && n >= 1 && n <= 100000)) return json({ error: 'Los límites deben ser números enteros desde 1.' }, 400);
     const c = await readConfig(env);
-    await env.ACCOUNTS.put('config', JSON.stringify({ ...c, AI_CHAIN: text, AI_CHAIN_PRO: pro, DEMO_PER_IP: String(ip), DEMO_PER_DAY: String(total) }));
+    await env.ACCOUNTS.put('config', JSON.stringify({ ...c, AI_CHAIN: text, AI_CHAIN_PRO: pro, AI_FUSION: fusion, AI_JUDGE: judge, DEMO_PER_IP: String(ip), DEMO_PER_DAY: String(total) }));
     return json({ ok: true });
   }
 

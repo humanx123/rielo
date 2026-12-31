@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { RECIPES, build } from '../recipes.js';
+import { RECIPES, build, dress } from '../recipes.js';
 import { player } from '../demo.js';
 
 const example = (k) => Object.fromEntries(RECIPES[k].fields.map(([id, , ph]) => [id, ph]));
@@ -18,7 +18,7 @@ export default function Hero() {
 
   useEffect(() => {
     const p = build(recipe, example(recipe));
-    demo.current?.show(p, { theme: p.theme, look: 'limpio' });
+    demo.current?.show(dress(p, 'ilustrado').proj);
   }, [recipe]);
 
   return (

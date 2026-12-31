@@ -37,21 +37,25 @@
           <span>Foto del producto (opcional)</span>
           <input type="file" accept="image/*" id="foto" />
         </label>
-        <div id="ia-zona" hidden class="ia-zona">
-          <button type="button" class="boton secundario" id="ia-btn">⚡ Escribir el guion con IA</button>
-          <p class="nota" id="ia-nota"></p>
+        <div class="ia-zona">
+          <div class="ia-botones">
+            <button type="button" class="boton secundario" id="ia-btn"></button>
+            <button type="button" class="enlace" id="ia-quitar" hidden>Volver al guion de la receta</button>
+          </div>
+          <p class="nota" id="ia-nota" role="status"></p>
         </div>
       </fieldset>
 
       <fieldset class="paso">
         <legend><span>3</span>Tu estilo</legend>
+        <div class="formatos" id="formatos" role="radiogroup" aria-label="Formato"></div>
         <div class="grupo">
           <span class="etiqueta">Colores</span>
           <div class="colores" id="colores" role="radiogroup" aria-label="Colores"></div>
         </div>
-        <div class="grupo">
-          <span class="etiqueta">Animación</span>
-          <div class="opciones" id="looks" role="radiogroup" aria-label="Animación"></div>
+        <div class="grupo" id="looks-grupo">
+          <span class="etiqueta">Animación de las letras</span>
+          <div id="looks" role="radiogroup" aria-label="Animación de las letras"></div>
         </div>
         <div class="grupo">
           <span class="etiqueta">Música</span>
@@ -61,7 +65,7 @@
 
       <fieldset class="paso" id="escenas-paso">
         <legend><span>4</span>Escenas</legend>
-        <p class="nota">Cada frase es una escena. Cambia el texto, el tipo o el orden. Si cambias los datos, las escenas vuelven a la receta.</p>
+        <p class="nota">Cada frase es una escena. Cambia el texto, el dibujo o el orden, y toca el número para verla.</p>
         <div class="gancho-var" id="gancho-var" aria-label="Variantes del gancho"></div>
         <div class="escenas" id="escenas"></div>
         <button type="button" class="boton secundario" id="escena-add">+ Agregar escena</button>
@@ -70,6 +74,7 @@
 
     <aside class="vista" aria-label="Vista previa">
       <div class="telefono-app"><canvas id="preview" role="img" aria-label="Vista previa del reel"></canvas></div>
+      <div class="vista-acc">
       <p class="datos-reel" id="datos-reel"></p>
       <label class="nota" id="paquete-campo" hidden><input type="checkbox" id="usar-paquete" checked /> Usar un reel de paquete (1080p, sin marca de agua)</label>
       <button class="boton grande" id="exportar" type="button">Descargar MP4</button>
@@ -80,7 +85,8 @@
         <button class="boton secundario chico" id="cancelar" type="button">Cancelar</button>
       </div>
       <a class="boton rosa grande" id="descarga" hidden download>Guardar el video</a>
-      <p class="nota" id="aviso"></p>
+      <p class="nota" id="aviso" role="status"></p>
+      </div>
     </aside>
   </main>
 

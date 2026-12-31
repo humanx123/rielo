@@ -1,4 +1,4 @@
-// Publishing copy for each network, built from the reel itself. Pure functions: no network, no AI.
+// Publishing copy for each network, built from the reel itself, or from the text the AI left in `post` and `hashtags`. Pure functions.
 // Limits follow each platform's public guidance and are conservative on purpose.
 
 export const REDES = [
@@ -14,6 +14,7 @@ const cut = (s, max) => (s.length <= max ? s : `${s.slice(0, max - 1).replace(/\
 
 // Hashtags from the title and the script: words of 4+ letters, without accents or stop words, most frequent first.
 export function hashtags(proj, max = 5) {
+  if (proj.hashtags?.length) return proj.hashtags.slice(0, max).map((h) => `#${h}`);
   const texto = `${proj.title || ''} ${proj.hook || ''} ${proj.script || ''}`
     .normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const cuenta = new Map();
@@ -31,7 +32,7 @@ export function copyFor(proj, red, { cuenta = '' } = {}) {
   const gancho = clean(proj.hook);
   const cierre = clean(proj.cta);
   const firma = clean(cuenta);
-  const cuerpo = [gancho, cierre].filter(Boolean).join(' ');
+  const cuerpo = clean(proj.post) || [gancho, cierre].filter(Boolean).join('. ').replace(/([?!.])\./g, '$1');
   let descripcion = [cuerpo, firma, tags.join(' ')].filter(Boolean).join('\n\n');
   descripcion = cut(descripcion, red.descripcion);
   const out = { red: red.name, descripcion, hashtags: tags };

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { build, viralRielo } from '../recipes.js';
+import { build, dress, guionRielo } from '../recipes.js';
 import { player } from '../demo.js';
 import { API } from '../api.js';
 
@@ -23,14 +23,14 @@ export default function ProbarIA() {
 
   useEffect(() => {
     const p = guion?.project || build('viral', {});
-    demo.current.show(p, { theme: p.theme, look: 'limpio' });
+    demo.current.show(dress(p, 'ilustrado').proj);
   }, [guion]);
 
   const escribir = async (e) => {
     e.preventDefault();
     setOcupado(true); setError('');
     const t = tema.trim() || EJEMPLO;
-    try { setGuion({ tema: t, project: await viralRielo(API, { tema: t }) }); } catch (x) { setError(x.message); } finally { setOcupado(false); }
+    try { setGuion({ kind: 'viral', fields: { tema: t }, project: await guionRielo(API, 'viral', { tema: t }) }); } catch (x) { setError(x.message); } finally { setOcupado(false); }
   };
   const continuar = () => { try { sessionStorage.setItem('rielo.guion', JSON.stringify(guion)); } catch { /* the app opens with its example */ } };
 
