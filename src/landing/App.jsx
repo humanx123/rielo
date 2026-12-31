@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import Hero from './Hero.jsx';
+import ProbarIA from './ProbarIA.jsx';
 import Precios from './Precios.jsx';
 import Checkout from './Checkout.jsx';
 import { load, save } from '../account.js';
@@ -40,6 +41,7 @@ export default function App() {
         </a>
         <nav aria-label="Principal">
           <a href="#como">Cómo funciona</a>
+          <a href="#probar">Probar la IA</a>
           <a href="#precios">Precios</a>
           <a className="boton" href="./app/">Abrir la app</a>
         </nav>
@@ -57,6 +59,8 @@ export default function App() {
           </ol>
         </section>
 
+        <ProbarIA />
+
         <section className="quien">
           <div>
             <h2>Para tu negocio</h2>
@@ -64,7 +68,7 @@ export default function App() {
           </div>
           <div>
             <h2>Para tu cuenta</h2>
-            <p>Creadores, coaches y divulgadores que necesitan variedad: tips, listas y datos con fuentes reales, con tu cuenta al final de cada video.</p>
+            <p>Creadores, coaches y divulgadores que necesitan variedad: tips, listas y curiosidades explicadas con claridad, con tu cuenta al final de cada video.</p>
           </div>
         </section>
 

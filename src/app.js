@@ -9,10 +9,10 @@ import { loadReels, guardar, cambiar, quitar, ESTADOS } from './production.js';
 import { RECIPES, build, project, viralAI, viralRielo, lengthOf } from './recipes.js';
 import { load, save, reset } from './account.js';
 import { player } from './demo.js';
+import { API } from './api.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const API = import.meta.env.VITE_API || 'https://rielo-api.mdatosinfo.workers.dev'; // Rielo's Worker (worker/)
 const SETTINGS = 'rielo.settings';
 const cfgStore = { ...{ theme: null, look: 'limpio', music: 'si', baseUrl: '', apiKey: '' }, ...JSON.parse(localStorage.getItem(SETTINGS) || '{}') };
 const keep = () => localStorage.setItem(SETTINGS, JSON.stringify(cfgStore));
@@ -350,5 +350,11 @@ $('#motor-key').value = cfgStore.apiKey;
 $('#motor-url').addEventListener('change', (e) => { cfgStore.baseUrl = e.target.value.trim(); keep(); renderFields(); });
 $('#motor-key').addEventListener('change', (e) => { cfgStore.apiKey = e.target.value.trim(); keep(); });
 
-renderQuota(); renderRecipes(); renderFields(); renderStyle(); renderScenes(); refresh();
+// A script made on the landing continues here.
+let traido = null;
+try { traido = JSON.parse(sessionStorage.getItem('rielo.guion')); sessionStorage.removeItem('rielo.guion'); } catch { /* start with the example */ }
+if (traido?.project) { kind = 'viral'; aiProject = traido.project; }
+renderQuota(); renderRecipes(); renderFields();
+if (traido?.project) $('#campos input[name="tema"]').value = traido.tema;
+renderStyle(); renderScenes(); refresh();
 setInterval(renderQuota, 60000);

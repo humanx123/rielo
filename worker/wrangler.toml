@@ -23,6 +23,8 @@ new_sqlite_classes = ["Limiter"]
 
 # Optional paid providers, one secret each: wrangler secret put DEEPSEEK_API_KEY | GROQ_API_KEY | GEMINI_API_KEY | OPENROUTER_API_KEY
 # Then add "provider:model" to the chain. Providers without a secret are skipped.
+# Admin panel (/admin): wrangler secret put ADMIN_KEY (the password) and CONFIG_KEY (encrypts provider keys; changing it loses them).
+# The panel's settings override the vars below.
 # wrangler secret put PAY_SECRET  (payment webhook signature, when payments are connected)
 
 [vars]

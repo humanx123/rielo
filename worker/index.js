@@ -7,10 +7,13 @@
 //   POST /api/checkout   { token, item: { plan|pack|founder } }   → { url }           (payment provider checkout)
 //   POST /api/webhook    (from the payment provider)              → activates the purchase
 //
+//   /admin               panel: provider keys, models, limits and usage (admin.js)
+//
 // Models: vars AI_CHAIN and AI_CHAIN_PRO (see router.js). The quota rules are the same file the app uses.
 import { check, spend, buy, left, fresh, dayKey } from '../src/plans.js';
 import { viralPrompt, viralLines } from '../src/prompt.js';
 import { chain, route, parseJson } from './router.js';
+import { admin, settings } from './admin.js';
 export { Limiter } from './limiter.js';
 
 // Skills: Claude Code skill text (SKILL.md + its .md references) uploaded to KV as `skill:<name>` by worker/skills-sync.mjs.
@@ -42,6 +45,7 @@ const save = (env, token, s) => env.ACCOUNTS.put(`acct:${token}`, JSON.stringify
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    if (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) return admin(req, env, url, dayKey(nowMx()));
     if (req.method === 'OPTIONS') return new Response(null, { headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type' } });
 
     if (url.pathname === '/api/me') {
@@ -53,6 +57,7 @@ export default {
       const { token, fields } = await req.json().catch(() => ({}));
       const tema = String(fields?.tema || '').trim().slice(0, 200);
       if (!tema) return json({ error: 'Escribe un tema' }, 400);
+      const cfg = await settings(env), day = dayKey(nowMx()), limiter = env.LIMITER.getByName('global');
       const s = token ? await account(env, token) : null;
       if (token && !s) return json({ error: 'Inicia sesión' }, 401);
       if (s) {
@@ -61,7 +66,7 @@ export default {
       } else {
         // Counted before calling the model, so failures and parallel requests can't pass the cap.
         const ip = req.headers.get('cf-connecting-ip') || 'local';
-        const full = await env.LIMITER.getByName('global').take(dayKey(nowMx()), [[`ip:${ip}`, Number(env.DEMO_PER_IP) || 5], ['demo', Number(env.DEMO_PER_DAY) || 40]]);
+        const full = await limiter.take(day, [[`ip:${ip}`, Number(cfg.DEMO_PER_IP) || 5], ['demo', Number(cfg.DEMO_PER_DAY) || 40]]);
         if (full) return json({ error: full === 'demo' ? 'La demostración con IA llegó a su límite de hoy. Vuelve mañana.' : 'Ya usaste tus guiones de prueba de hoy. Vuelve mañana.', reason: 'demo' }, 429);
       }
       const skills = await skillText(env);
@@ -69,7 +74,7 @@ export default {
       if (skills) messages.unshift({ role: 'system', content: `Eres el guionista de Rielo. Aplica estas guías al escribir; adapta los ejemplos al español de México y no inventes datos.\n\n${skills}` });
       let out;
       try {
-        out = await route(chainFor(env, s?.plan), { messages, temperature: 0.7, max_tokens: 3000 }, env, (text) => {
+        out = await route(chainFor(cfg, s?.plan), { messages, temperature: 0.7, max_tokens: 3000 }, cfg, (text) => {
           const j = parseJson(text);
           return { title: String(j.title || tema), lines: viralLines(j) };
         });
@@ -77,6 +82,7 @@ export default {
         console.error('generate', e.tried || e.message);
         return json({ error: 'La IA no respondió. Intenta otra vez en un momento.' }, 502);
       }
+      await limiter.count(day, `modelo:${out.model}`);
       if (out.tried.length) console.warn('fallback', out.tried);
       if (s) await save(env, token, spend(s, { ai: true }, nowMx())); // charged only after a usable script
       return json(out.result);

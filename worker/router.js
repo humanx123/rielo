@@ -10,12 +10,11 @@ export const PROVIDERS = {
   openrouter: { url: 'https://openrouter.ai/api/v1', secret: 'OPENROUTER_API_KEY' },
 };
 
-export function chain(text, env) {
-  return String(text || '').split(',').map((s) => s.trim()).filter(Boolean).map((s) => {
-    const i = s.indexOf(':');
-    return { provider: s.slice(0, i), model: s.slice(i + 1) };
-  }).filter(({ provider }) => (provider === 'workers-ai' ? !!env.AI : !!env[PROVIDERS[provider]?.secret]));
-}
+export const steps = (text) => String(text || '').split(',').map((s) => s.trim()).filter(Boolean).map((s) => {
+  const i = s.indexOf(':');
+  return { provider: s.slice(0, i), model: s.slice(i + 1) };
+});
+export const chain = (text, env) => steps(text).filter(({ provider }) => (provider === 'workers-ai' ? !!env.AI : !!env[PROVIDERS[provider]?.secret]));
 
 export function parseJson(text) {
   const s = String(text || '');
@@ -24,7 +23,7 @@ export function parseJson(text) {
 
 const TIMEOUT = 30000; // three tries fit in the app's 100 s
 
-async function ask({ provider, model }, body, env) {
+export async function ask({ provider, model }, body, env) {
   const signal = AbortSignal.timeout(TIMEOUT);
   if (provider === 'workers-ai') {
     const r = await env.AI.run(model, model.includes('gpt-oss') ? { ...body, reasoning_effort: 'low' } : body, { signal });

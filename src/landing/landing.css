@@ -101,6 +101,17 @@ section { padding: clamp(2.5rem, 6vw, 4.5rem) clamp(1rem, 4vw, 3rem); }
 .quien { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(1.5rem, 4vw, 3rem); background: var(--blanco); border-block: 3px solid var(--tinta); }
 .quien p { margin-top: 1rem; max-width: 46ch; }
 
+/* ── try the AI ── */
+.probar { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: clamp(2rem, 5vw, 4.5rem); align-items: center; background: var(--amarillo); border-block: 3px solid var(--tinta); }
+.probar form { display: grid; gap: .9rem; margin-top: 1.5rem; max-width: 34rem; }
+.probar label { font-weight: 700; }
+.probar input { padding: .85rem 1rem; border: 3px solid var(--tinta); border-radius: 4px; background: var(--blanco); width: 100%; }
+.probar .boton { background: var(--tinta); color: var(--amarillo); box-shadow: 6px 6px 0 var(--rosa); justify-self: start; }
+.probar .nota { color: var(--tinta); margin-top: 1.5rem; }
+.probar ol { margin: 1.5rem 0; padding-left: 1.4rem; display: grid; gap: .3rem; max-width: 34rem; }
+.probar .error { font-weight: 700; margin-top: 1rem; }
+.probar .telefono { justify-self: center; box-shadow: 12px 12px 0 var(--cobalto); }
+
 /* ── pricing ── */
 .precios-cabeza { display: grid; gap: .75rem; justify-items: start; margin-bottom: 2rem; }
 .periodo { display: inline-flex; border: 3px solid var(--tinta); border-radius: 4px; overflow: hidden; margin-top: .5rem; }
@@ -185,7 +196,7 @@ section { padding: clamp(2.5rem, 6vw, 4.5rem) clamp(1rem, 4vw, 3rem); }
 
 /* ── responsive ── */
 @media (max-width: 860px) {
-  .hero, .quien, .paquetes, .fundador { grid-template-columns: 1fr; }
+  .hero, .probar, .quien, .paquetes, .fundador { grid-template-columns: 1fr; }
   .barra nav a:not(.boton) { display: none; }
   .fundador { box-shadow: 6px 6px 0 var(--tinta); }
 }

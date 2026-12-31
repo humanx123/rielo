@@ -8,5 +8,5 @@ export const reset = () => localStorage.removeItem(KEY);
 
 // The founder offer counts down on the landing. Simulated: starts at 200 and drops with each simulated purchase here.
 const FKEY = 'rielo.founders';
-export const foundersSold = () => Number(localStorage.getItem(FKEY) || 37);
+export const foundersSold = () => Number(localStorage.getItem(FKEY) || 0);
 export const sellFounder = () => localStorage.setItem(FKEY, String(foundersSold() + 1));

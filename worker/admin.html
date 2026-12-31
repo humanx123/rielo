@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Rielo: administración</title>
+<style nonce="__NONCE__">
+:root { --tinta:#0a0f3c; --amarillo:#ffd23f; --papel:#eef1ff; --gris:#4a5285; --linea:#c9d0f5; --mal:#b00049; --bien:#0b6b3a; }
+* { box-sizing:border-box } [hidden] { display:none !important }
+body { margin:0; font:1rem/1.5 system-ui,sans-serif; color:var(--tinta); background:var(--papel) }
+header { background:var(--tinta); color:var(--amarillo); padding:.9rem 1.25rem; display:flex; justify-content:space-between; align-items:center; gap:1rem }
+header strong { font-size:1.2rem }
+main { max-width:860px; margin:0 auto; padding:1.5rem 1.25rem 4rem }
+#panel { display:grid; gap:2rem }
+#entrar { max-width:380px; margin:12vh auto 0 }
+h1,h2 { margin:0 0 .35rem; line-height:1.15 } h2 { font-size:1.3rem }
+p { margin:0 } .nota { color:var(--gris); font-size:.92rem }
+section { background:#fff; border:2px solid var(--tinta); border-radius:10px; padding:1.25rem; display:grid; gap:1rem }
+label { display:grid; gap:.3rem; font-weight:600 }
+input,textarea { font:inherit; padding:.6rem .7rem; border:2px solid var(--linea); border-radius:6px; width:100%; min-width:0; color:inherit; background:#fff }
+textarea { min-height:6.5rem; font:.9rem/1.6 ui-monospace,Consolas,monospace; resize:vertical }
+button { font:inherit; font-weight:700; padding:.6rem 1rem; border:2px solid var(--tinta); border-radius:6px; background:var(--amarillo); color:var(--tinta); cursor:pointer }
+button.sec { background:#fff } button:disabled { opacity:.5; cursor:default }
+:focus-visible { outline:3px solid #e4007c; outline-offset:2px }
+.prov { display:grid; grid-template-columns:8.5rem 1fr auto auto; gap:.6rem; align-items:center; padding:.6rem 0; border-top:1px solid var(--linea) }
+.prov small { display:block; font-weight:400; color:var(--gris) } .prov small.si { color:var(--bien) }
+.dos { display:grid; grid-template-columns:1fr 1fr; gap:1rem } .fila { display:flex; gap:.6rem; flex-wrap:wrap; align-items:center }
+#uso b { display:block; font-size:1.8rem; line-height:1.1 }
+ul { margin:0; padding-left:1.1rem; overflow-wrap:anywhere } ul:empty { display:none }
+.mal { color:var(--mal) } .bien { color:var(--bien) }
+#aviso { position:sticky; bottom:0; background:var(--papel); padding:.6rem 0; font-weight:600 } #aviso:empty { display:none }
+@media (max-width:640px) { .prov { grid-template-columns:1fr auto auto } .prov input { grid-column:1/-1; grid-row:2 } .dos { grid-template-columns:1fr } }
+</style>
+</head>
+<body>
+<header><strong>⚡ Rielo: administración</strong><button class="sec" id="salir" hidden>Salir</button></header>
+<main>
+  <form id="entrar" hidden>
+    <section><h1>Entrar</h1><label>Clave de administración<input id="clave" type="password" autocomplete="current-password" required /></label><button>Entrar</button><p id="error" class="mal" role="alert"></p></section>
+  </form>
+  <div id="panel" hidden>
+    <section><h2>Uso de hoy</h2><div id="uso"></div><ul id="modelos"></ul></section>
+    <section>
+      <div><h2>Llaves de proveedores</h2><p class="nota">Se guardan cifradas y no se vuelven a mostrar. Usa llaves de pago: las gratuitas no permiten revender el servicio. Los modelos de Cloudflare (workers-ai) no necesitan llave.</p></div>
+      <div id="provs"></div>
+    </section>
+    <section>
+      <div><h2>Modelos y límites</h2><p class="nota">Un modelo por línea, como proveedor:modelo. Se prueban en orden y, si uno falla, sigue el siguiente. Los que no tienen llave se saltan.</p></div>
+      <label>Cadena general<textarea id="chain" spellcheck="false"></textarea></label>
+      <label>Cadena para Pro y Negocio (vacía: usa la general)<textarea id="chainPro" spellcheck="false"></textarea></label>
+      <div class="dos"><label>Guiones de demo por IP al día<input id="perIp" type="number" min="1" /></label><label>Guiones de demo en total al día<input id="perDay" type="number" min="1" /></label></div>
+      <div class="fila"><button id="guardar">Guardar cambios</button><button class="sec" id="probar">Probar los modelos</button></div>
+      <ul id="pruebas"></ul>
+    </section>
+    <p id="aviso" role="status"></p>
+  </div>
+</main>
+<script nonce="__NONCE__">
+const $ = (s) => document.querySelector(s);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const say = (t, ok = true) => { $('#aviso').textContent = t; $('#aviso').className = ok ? 'bien' : 'mal'; };
+const show = (inside) => { $('#entrar').hidden = inside; $('#panel').hidden = !inside; $('#salir').hidden = !inside; if (!inside) $('#clave').focus(); };
+async function api(path, body) {
+  const r = await fetch('/admin' + path, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) show(false);
+  if (!r.ok) throw new Error(j.error || 'Error ' + r.status);
+  return j;
+}
+const split = (t) => (t || '').split(/[\n,]/).map((s) => s.trim()).filter(Boolean);
+
+function drawKeys(providers) {
+  $('#provs').replaceChildren(...providers.map((p) => {
+    const input = el('input', { type: 'password', placeholder: p.set ? 'Pega una nueva para cambiarla' : 'Pega la llave', autocomplete: 'off', ariaLabel: 'Llave de ' + p.id });
+    const put = async (key, msg) => {
+      try { await api('/key', { provider: p.id, key }); p.set = key !== null || p.from === 'cloudflare'; p.from = key !== null ? 'panel' : null; drawKeys(providers); say(msg); } catch (e) { say(e.message, false); }
+    };
+    return el('div', { className: 'prov' },
+      el('strong', {}, p.id, el('small', { className: p.set ? 'si' : '', textContent: p.set ? 'Con llave' : 'Sin llave' })), input,
+      el('button', { textContent: 'Guardar', onclick: () => put(input.value, `Llave de ${p.id} guardada. Agrega un modelo suyo a la cadena.`) }),
+      el('button', { className: 'sec', textContent: 'Quitar', disabled: p.from !== 'panel', onclick: () => put(null, `Llave de ${p.id} quitada.`) }));
+  }));
+}
+async function enter() {
+  const s = await api('/state');
+  show(true); say('');
+  $('#uso').replaceChildren(el('b', { textContent: `${s.usage.demo || 0} de ${s.perDay}` }), 'intentos del demo');
+  $('#modelos').replaceChildren(...Object.entries(s.usage).filter(([k]) => k.startsWith('modelo:')).map(([k, n]) => el('li', { textContent: `${k.slice(7)}: ${n} ${n === 1 ? 'guion' : 'guiones'}` })));
+  drawKeys(s.providers);
+  $('#chain').value = split(s.chain).join('\n'); $('#chainPro').value = split(s.chainPro).join('\n'); $('#perIp').value = s.perIp; $('#perDay').value = s.perDay;
+}
+$('#entrar').onsubmit = async (e) => {
+  e.preventDefault(); $('#error').textContent = '';
+  try { await api('/login', { key: $('#clave').value }); $('#clave').value = ''; await enter(); } catch (x) { $('#error').textContent = x.message; }
+};
+$('#salir').onclick = async () => { await api('/logout', {}).catch(() => {}); show(false); };
+$('#guardar').onclick = async () => {
+  try {
+    await api('/config', { chain: split($('#chain').value).join(', '), chainPro: split($('#chainPro').value).join(', '), perIp: $('#perIp').value, perDay: $('#perDay').value });
+    say('Guardado. Puede tardar hasta un minuto en aplicarse.');
+  } catch (e) { say(e.message, false); }
+};
+$('#probar').onclick = async () => {
+  const b = $('#probar'), out = $('#pruebas'); b.disabled = true; out.replaceChildren();
+  for (const model of new Set([...split($('#chain').value), ...split($('#chainPro').value)])) {
+    const li = el('li', { textContent: `${model}: probando…` }); out.append(li);
+    try { const r = await api('/test', { model }); li.textContent = `${model}: funciona (${(r.ms / 1000).toFixed(1)} s)`; } catch (e) { li.textContent = `${model}: ${e.message}`; li.className = 'mal'; }
+  }
+  b.disabled = false;
+};
+enter().catch((e) => { show(false); if (e.message !== 'Inicia sesión') $('#error').textContent = e.message; });
+</script>
+</body>
+</html>

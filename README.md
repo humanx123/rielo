@@ -3,8 +3,8 @@
 **Tu reel, en lo que cae un rayo.** Reels verticales con acabado profesional para comercios y creadores, en tres toques:
 eliges una receta, llenas cinco datos y descargas el MP4.
 
-- **Landing con planes:** https://humanx123.github.io/rielo/
-- **App (prototipo):** https://humanx123.github.io/rielo/app/
+- **Landing:** https://rielo.mdatosinfo.workers.dev/ (también en https://humanx123.github.io/rielo/)
+- **App (prototipo):** https://rielo.mdatosinfo.workers.dev/app/
 
 > Prototipo. La IA es real, con un tope diario. La cuenta, la cuota y los pagos se simulan en el navegador (`localStorage`). No se cobra nada.
 
@@ -40,6 +40,6 @@ npm test        # cuota, planes y recetas
 npm run build   # dist/ para GitHub Pages
 ```
 
-El Worker se publica aparte: `cd worker && wrangler deploy`. Modelos y topes del demo: `worker/wrangler.toml`.
+La web en Cloudflare se publica con `npm run deploy:web` y la API con `npm run deploy:api`. El panel `/admin` de la API maneja llaves, modelos y topes. Camino al cobro: `docs/cobro-real.md`.
 
 Cada *push* a `main` prueba, construye y publica en GitHub Pages.

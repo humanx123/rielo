@@ -13,14 +13,14 @@ export const PLANS = {
     perks: ['5 reels al día', '8 estilos de animación', '3 de ellos con guion por IA', '20 voces con IA al mes', 'Hasta 60 s en 1080p, sin marca de agua'],
   },
   pro: {
-    name: 'Pro', mxn: 249, yearly: 2490, looks: 14, daily: 15, ai: 10, voices: 40, maxSecs: 90, res: 1080, watermark: false, sources: true, brand: true,
+    name: 'Pro', mxn: 249, yearly: 2490, looks: 14, daily: 15, ai: 10, voices: 40, maxSecs: 90, res: 1080, watermark: false, brand: true,
     pitch: 'Para crecer con variedad.', best: true,
-    perks: ['15 reels al día', '14 estilos de animación', '10 con IA y fuentes reales', '40 voces con IA al mes', 'Tu logo y tus colores en cada reel'],
+    perks: ['15 reels al día', '14 estilos de animación', '10 con guion por IA', '40 voces con IA al mes', 'Tu logo y tus colores en cada reel'],
   },
   negocio: {
-    name: 'Negocio', mxn: 599, yearly: 5990, looks: 20, daily: 40, ai: 25, voices: 120, maxSecs: 90, res: 1080, watermark: false, sources: true, brand: true, brands: 3, seats: 3,
+    name: 'Negocio', mxn: 599, yearly: 5990, looks: 20, daily: 40, ai: 25, voices: 120, maxSecs: 90, res: 1080, watermark: false, brand: true, brands: 3, seats: 3,
     pitch: 'Para agencias y varias sucursales.',
-    perks: ['40 reels al día', 'Los 20 estilos de animación', '25 con IA', '120 voces con IA al mes', '3 marcas y 3 personas en el equipo'],
+    perks: ['40 reels al día', 'Los 20 estilos de animación', '25 con guion por IA', '120 voces con IA al mes', '3 marcas y 3 personas en el equipo'],
   },
 };
 
