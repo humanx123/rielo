@@ -1,19 +1,35 @@
-# Sketch only: not deployed. Create the KV namespace and the secrets before `wrangler deploy`.
+# Deploy from worker/: `wrangler deploy`.
 name = "rielo-api"
 main = "index.js"
 compatibility_date = "2026-06-01"
 
+[observability]
+enabled = true
+
+[ai]
+binding = "AI"
+
 [[kv_namespaces]]
 binding = "ACCOUNTS"
-id = "REPLACE_WITH_KV_ID"
+id = "47cb9620b080440588003999a24519ec"
 
-# wrangler secret put AI_KEY      (paid key of the router / provider)
-# wrangler secret put AI_URL      (e.g. https://your-freellmapi.example.com)
-# wrangler secret put PAY_SECRET  (payment webhook signature)
+[[durable_objects.bindings]]
+name = "LIMITER"
+class_name = "Limiter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Limiter"]
+
+# Optional paid providers, one secret each: wrangler secret put DEEPSEEK_API_KEY | GROQ_API_KEY | GEMINI_API_KEY | OPENROUTER_API_KEY
+# Then add "provider:model" to the chain. Providers without a secret are skipped.
+# wrangler secret put PAY_SECRET  (payment webhook signature, when payments are connected)
 
 [vars]
 # Skills uploaded to KV with `node skills-sync.mjs --local|--remote <names>`, comma separated.
 SKILLS = "rf-viral-hooks"
-# FreeLLMAPI model ids. "auto" walks the dashboard's fallback chain; set a specific id to pin a model.
-MODEL_DEFAULT = "auto"
-MODEL_PRO = "auto"
+AI_CHAIN = "workers-ai:@cf/openai/gpt-oss-120b, workers-ai:@cf/meta/llama-3.3-70b-instruct-fp8-fast, workers-ai:@cf/mistralai/mistral-small-3.1-24b-instruct"
+AI_CHAIN_PRO = ""
+# Public demo caps. About 40 scripts fit in Workers AI's free daily allowance (10,000 neurons).
+DEMO_PER_IP = "5"
+DEMO_PER_DAY = "40"

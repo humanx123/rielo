@@ -16,7 +16,7 @@ const PREGUNTAS = [
   ['¿La música tiene derechos de autor?', 'No. Cada reel trae una pista instrumental original que se compone en tu teléfono, así que no te bajan el video por derechos.'],
   ['¿Qué pasa si se me acaban los reels del día?', 'Esperas a la medianoche, cuando se reinicia tu cuota, o usas un paquete de reels sueltos.'],
   ['¿Cómo pago?', 'Con tarjeta, en OXXO o por transferencia SPEI. En este prototipo el pago está simulado: no se cobra nada.'],
-  ['¿Los datos de la IA son reales?', 'Los reels de dato viral se basan en estudios publicados y en el plan Pro puedes ver la fuente. Revisa siempre antes de publicar.'],
+  ['¿Los datos de la IA son reales?', 'La IA explica hechos conocidos y evita dar estadísticas o citar estudios, porque todavía no consulta fuentes. Puede equivocarse: revisa siempre antes de publicar.'],
 ];
 
 export default function App() {

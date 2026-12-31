@@ -56,6 +56,11 @@ proveedor si uno falla, conteo de uso por llave. Pero:
 - La llave de negocio **nunca va en la app**: la app llama a `/api/generate` de tu Worker, que valida plan y cuota y
   sólo entonces llama al modelo (ver `worker/`).
 
+**Cómo quedó (31 de diciembre de 2026):** el FreeLLMAPI completo no corre en un Worker (usa Express y SQLite nativo), así
+que `worker/router.js` hace su función principal, pasar al siguiente modelo cuando uno falla. Usa Workers AI, que no necesita
+llave: 10 000 neuronas gratis al día (~40 guiones) y después 0.011 USD por cada 1 000 con el plan Workers Paid. Para sumar
+DeepSeek, Groq, Gemini u OpenRouter basta su llave **de pago** como secreto y agregarlos a `AI_CHAIN`.
+
 ## Planes propuestos (MXN, IVA incluido)
 
 Cuota diaria que se **reinicia a la medianoche** del usuario; las voces con IA se cuentan por mes porque son lo más caro.
