@@ -40,10 +40,17 @@ ul { margin:0; padding-left:1.1rem; overflow-wrap:anywhere } ul:empty { display:
   <div id="panel" hidden>
     <section><h2>Uso de hoy</h2><div id="uso"></div><ul id="modelos"></ul></section>
     <section>
-      <div><h2>Cobros con Stripe</h2><p class="nota">En Stripe, con el modo de prueba activo, abre <a href="https://dashboard.stripe.com/test/apikeys" target="_blank" rel="noopener noreferrer">Claves de API</a> y copia la clave secreta (sk_test_…). Se comprueba con Stripe, se guarda cifrada y no se vuelve a mostrar.</p></div>
-      <label>Clave secreta de prueba<input id="stripe" type="password" placeholder="sk_test_…" autocomplete="off" spellcheck="false" /></label>
+      <div><h2>Cobros con Stripe</h2><p class="nota">Abre <a href="https://dashboard.stripe.com/apikeys" target="_blank" rel="noopener noreferrer">Claves de API en Stripe</a> y copia la clave secreta (sk_live_…). Se comprueba, se guarda cifrada y no se vuelve a mostrar. <strong>Con una clave sk_live_ los paquetes se cobran con dinero real desde que la guardas.</strong> Para ensayar sin dinero, usa la de prueba (sk_test_…).</p></div>
+      <label>Clave secreta<input id="stripe" type="password" placeholder="sk_live_…" autocomplete="off" spellcheck="false" /></label>
       <div class="fila"><button id="stripe-guardar">Comprobar y guardar</button><button class="sec" id="stripe-quitar">Quitar</button><strong id="stripe-estado"></strong></div>
       <p id="stripe-aviso" role="status"></p>
+    </section>
+    <section>
+      <div><h2>FreeLLMAPI</h2><p class="nota">Conecta tu servidor FreeLLMAPI. Necesita una dirección pública con https://. Al guardar se prueba y queda primero en la cadena; si falla, responden los demás modelos.</p></div>
+      <div class="dos"><label>Dirección<input id="llm-url" type="url" placeholder="https://ia.tudominio.com" autocomplete="off" /></label><label>API global<input id="llm-key" type="password" placeholder="freellmapi-…" autocomplete="off" spellcheck="false" /></label></div>
+      <div class="fila"><button id="llm-guardar">Probar y guardar</button><button class="sec" id="llm-quitar">Quitar</button><strong id="llm-estado"></strong></div>
+      <p id="llm-aviso" role="status"></p>
+      <p class="nota">IP con la que Rielo sale a internet: <strong id="ip">consultando…</strong> Es de Cloudflare, no de tu PC. Es compartida y puede cambiar.</p>
     </section>
     <section>
       <div><h2>Llaves de proveedores</h2><p class="nota">Se guardan cifradas y no se vuelven a mostrar. Usa llaves de pago: las gratuitas no permiten revender el servicio. Los modelos de Cloudflare (workers-ai) no necesitan llave.</p></div>
@@ -52,7 +59,7 @@ ul { margin:0; padding-left:1.1rem; overflow-wrap:anywhere } ul:empty { display:
     <section>
       <div><h2>Modelos y límites</h2><p class="nota">Un modelo por línea, como proveedor:modelo. Se prueban en orden y, si uno falla, sigue el siguiente. Los que no tienen llave se saltan.</p></div>
       <label>Cadena general<textarea id="chain" spellcheck="false"></textarea></label>
-      <label>Cadena para Pro y Negocio (vacía: usa la general)<textarea id="chainPro" spellcheck="false"></textarea></label>
+      <label>Cadena para quien compró un paquete (vacía: usa la general)<textarea id="chainPro" spellcheck="false"></textarea></label>
       <div class="dos"><label>Guiones de demo por IP al día<input id="perIp" type="number" min="1" /></label><label>Guiones de demo en total al día<input id="perDay" type="number" min="1" /></label></div>
       <div class="fila"><button id="guardar">Guardar cambios</button><button class="sec" id="probar">Probar los modelos</button></div>
       <ul id="pruebas"></ul>
@@ -87,22 +94,31 @@ function drawKeys(providers) {
   }));
 }
 function drawStripe(set) {
-  $('#stripe-estado').textContent = set ? 'Clave de prueba guardada' : 'Sin clave'; $('#stripe-estado').className = set ? 'bien' : '';
+  $('#stripe-estado').textContent = set === 'live' ? 'Cobrando dinero real' : set ? 'Modo de prueba' : 'Sin clave: pagos cerrados'; $('#stripe-estado').className = set ? 'bien' : '';
   $('#stripe-quitar').disabled = !set;
 }
 async function putStripe(key, msg) {
   const b = $('#stripe-guardar'), a = $('#stripe-aviso'); b.disabled = true; a.textContent = '';
-  try { await api('/stripe', { key }); $('#stripe').value = ''; drawStripe(key !== null); a.className = 'bien'; a.textContent = msg; }
+  try { const r = await api('/stripe', { key }); $('#stripe').value = ''; drawStripe(r.mode); a.className = r.warn ? 'mal' : 'bien'; a.textContent = [msg, r.warn].filter(Boolean).join(' '); }
   catch (e) { a.className = 'mal'; a.textContent = e.message; } finally { b.disabled = false; }
 }
 $('#stripe-guardar').onclick = () => putStripe($('#stripe').value, 'Stripe aceptó la clave.');
-$('#stripe-quitar').onclick = () => putStripe(null, 'Clave quitada.');
+$('#stripe-quitar').onclick = () => putStripe(null, 'Clave quitada. Los pagos quedaron cerrados.');
+async function putLlm(url) {
+  const b = $('#llm-guardar'), a = $('#llm-aviso'); b.disabled = true; a.className = ''; a.textContent = url === null ? '' : 'Probando…';
+  try { await api('/freellmapi', { url, key: $('#llm-key').value }); $('#llm-key').value = ''; await enter(); a.className = 'bien'; a.textContent = url === null ? 'FreeLLMAPI quitado.' : 'FreeLLMAPI respondió y quedó guardado.'; }
+  catch (e) { a.className = 'mal'; a.textContent = e.message; } finally { b.disabled = false; }
+}
+$('#llm-guardar').onclick = () => putLlm($('#llm-url').value);
+$('#llm-quitar').onclick = () => putLlm(null);
 async function enter() {
   const s = await api('/state');
   show(true); say('');
   $('#uso').replaceChildren(el('b', { textContent: `${s.usage.demo || 0} de ${s.perDay}` }), 'intentos del demo');
   $('#modelos').replaceChildren(...Object.entries(s.usage).filter(([k]) => k.startsWith('modelo:')).map(([k, n]) => el('li', { textContent: `${k.slice(7)}: ${n} ${n === 1 ? 'guion' : 'guiones'}` })));
   drawKeys(s.providers); drawStripe(s.stripe);
+  $('#llm-url').value = s.llm.url; $('#llm-estado').textContent = s.llm.set ? 'Conectado' : 'Sin conectar'; $('#llm-estado').className = s.llm.set ? 'bien' : ''; $('#llm-quitar').disabled = !s.llm.set;
+  api('/ip').then((r) => r.ip).catch(() => null).then((ip) => { $('#ip').textContent = (ip || 'no disponible') + '.'; });
   $('#chain').value = split(s.chain).join('\n'); $('#chainPro').value = split(s.chainPro).join('\n'); $('#perIp').value = s.perIp; $('#perDay').value = s.perDay;
 }
 $('#entrar').onsubmit = async (e) => {

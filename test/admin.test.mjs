@@ -4,7 +4,7 @@ import { register } from 'node:module';
 
 // Node can't import .html (wrangler can): serve it as an empty string.
 register('data:text/javascript,' + encodeURIComponent(`export async function load(u, c, n) { return u.endsWith('.html') ? { format: 'module', source: 'export default ""', shortCircuit: true } : n(u, c); }`));
-const { seal, open, issue, valid, chainError, stripeKeyError, settings, admin } = await import('../worker/admin.js');
+const { seal, open, issue, valid, chainError, stripeKeyError, llmUrl, settings, admin } = await import('../worker/admin.js');
 const env = { ADMIN_KEY: 'clave-de-prueba', CONFIG_KEY: 'otra', LIMITER: { getByName: () => ({ take: async () => null, usage: async () => ({}) }) } };
 
 test('keys are sealed and only open with the same CONFIG_KEY', async () => {
@@ -24,7 +24,7 @@ test('session cookie: valid, expired, forged, other key', async () => {
 });
 
 test('every admin endpoint needs the session', async () => {
-  for (const [p, method] of [['state', 'GET'], ['key', 'POST'], ['config', 'POST'], ['stripe', 'POST'], ['test', 'POST']]) {
+  for (const [p, method] of [['state', 'GET'], ['key', 'POST'], ['config', 'POST'], ['stripe', 'POST'], ['freellmapi', 'POST'], ['ip', 'GET'], ['test', 'POST']]) {
     const url = `https://x/admin/${p}`;
     const r = await admin(new Request(url, { method, ...(method === 'POST' ? { body: '{}', headers: { 'content-type': 'application/json' } } : {}) }), env, new URL(url), 'd');
     assert.equal(r.status, 401, p);
@@ -42,9 +42,16 @@ test('chain validation', () => {
   assert.match(chainError(''), /al menos/); assert.match(chainError('nadie:m'), /no es válido/); assert.match(chainError('groq'), /no es válido/);
 });
 
-test('only Stripe test keys are accepted', () => {
+test('only Stripe secret keys are accepted', () => {
   assert.equal(stripeKeyError('sk_test_' + 'a'.repeat(24)), null);
-  assert.match(stripeKeyError('sk_live_' + 'a'.repeat(24)), /dinero real/);
+  assert.equal(stripeKeyError('sk_live_' + 'a'.repeat(24)), null);
   assert.match(stripeKeyError('pk_test_' + 'a'.repeat(24)), /publicable/);
   assert.match(stripeKeyError('abcd-efgh-ijkl-mnop-qrst'), /no es una clave/);
+});
+
+test('FreeLLMAPI needs a public https address', () => {
+  assert.equal(llmUrl('https://ia.ejemplo.com/'), 'https://ia.ejemplo.com/v1');
+  assert.equal(llmUrl('https://ia.ejemplo.com/v1'), 'https://ia.ejemplo.com/v1');
+  for (const bad of ['http://localhost:3001', 'http://192.168.1.5:3001']) assert.throws(() => llmUrl(bad), /tu PC/);
+  assert.throws(() => llmUrl('http://8.8.8.8:3001'), /dominio/); assert.throws(() => llmUrl('hola'), /completa/);
 });

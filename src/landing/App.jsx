@@ -1,10 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Hero from './Hero.jsx';
 import ProbarIA from './ProbarIA.jsx';
 import Precios from './Precios.jsx';
 import Checkout from './Checkout.jsx';
-import { load, save } from '../account.js';
-import { buy } from '../plans.js';
+import { modo as leerModo } from '../shop.js';
 
 const PASOS = [
   ['Elige qué quieres contar', 'Un producto, una promoción, tus tips o un dato que sorprenda. Cada receta ya sabe qué escena va primero.'],
@@ -16,24 +15,19 @@ const PREGUNTAS = [
   ['¿Necesito saber editar o escribir prompts?', 'No. Las recetas ya traen el orden de las escenas, la animación y la música. Sólo escribes los datos de tu producto o tu tema.'],
   ['¿La música tiene derechos de autor?', 'No. Cada reel trae una pista instrumental original que se compone en tu teléfono, así que no te bajan el video por derechos.'],
   ['¿Qué pasa si se me acaban los reels del día?', 'Esperas a la medianoche, cuando se reinicia tu cuota, o usas un paquete de reels sueltos.'],
-  ['¿Cómo pago?', 'Con tarjeta, en OXXO o por transferencia SPEI. En este prototipo el pago está simulado: no se cobra nada.'],
+  ['¿Cómo pago?', 'En la página segura de Stripe, con tarjeta u otros métodos que aparezcan ahí. Rielo no ve los datos de tu tarjeta.'],
   ['¿Los datos de la IA son reales?', 'La IA explica hechos conocidos y evita dar estadísticas o citar estudios, porque todavía no consulta fuentes. Puede equivocarse: revisa siempre antes de publicar.'],
 ];
 
 export default function App() {
   const [periodo, setPeriodo] = useState('mensual');
   const [item, setItem] = useState(null);
-  const [aviso, setAviso] = useState('');
-
-  const confirmar = () => {
-    save(buy(load(), item));
-    setAviso('Compra simulada activada. Abriendo la app…');
-    setTimeout(() => { location.href = './app/'; }, 1300);
-  };
+  const [modo, setModo] = useState(null);
+  useEffect(() => { leerModo().then(setModo); }, []);
 
   return (
     <>
-      <p className="aviso-proto">Prototipo: los precios son una propuesta y ningún pago es real.</p>
+      {modo === 'test' && <p className="aviso-proto">Modo de prueba: no se cobra dinero real.</p>}
 
       <header className="barra">
         <a className="marca" href="./">
@@ -72,7 +66,7 @@ export default function App() {
           </div>
         </section>
 
-        <Precios periodo={periodo} setPeriodo={setPeriodo} onBuy={setItem} />
+        <Precios periodo={periodo} setPeriodo={setPeriodo} onBuy={setItem} abierto={!!modo} />
 
         <section className="preguntas">
           <h2>Preguntas</h2>
@@ -87,8 +81,7 @@ export default function App() {
         <p>Hecho en México con el motor de ReelForge.</p>
       </footer>
 
-      {item && <Checkout item={item} periodo={periodo} onCancel={() => setItem(null)} onPay={confirmar} />}
-      {aviso && <p className="listo" role="status">{aviso}</p>}
+      {item && <Checkout item={item} modo={modo} onCancel={() => setItem(null)} />}
     </>
   );
 }

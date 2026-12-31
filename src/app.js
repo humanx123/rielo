@@ -1,13 +1,14 @@
-// The simple app: recipe → five fields → style → MP4. Quota and plan come from plans.js; the account is simulated.
+// The simple app: recipe → five fields → style → MP4. The free quota lives in this browser; paid reels in the Worker (shop.js).
 import { THEMES, W, H } from './engine/renderer.js';
 import { exportMp4, canExport } from './engine/exporter.js';
-import { PLANS, PACKS, planOf, check, spend, buy, left, resetLabel, reasonText, price, looksOf, LOOK_ORDER } from './plans.js';
+import { PACKS, PACK_SECS, planOf, check, spend, left, resetLabel, reasonText, price, looksOf, LOOK_ORDER } from './plans.js';
 import { LOOKS as ESTILOS } from './engine/looks.js';
 import { publicar } from './publish.js';
 import { variantesGancho } from './hooks.js';
 import { loadReels, guardar, cambiar, quitar, ESTADOS } from './production.js';
 import { RECIPES, build, project, viralAI, viralRielo, lengthOf } from './recipes.js';
-import { load, save, reset } from './account.js';
+import { load, save } from './account.js';
+import { modo, comprar, saldo, gastar, reclamar, codigo, ponCodigo } from './shop.js';
 import { player } from './demo.js';
 import { API } from './api.js';
 
@@ -26,8 +27,12 @@ let scenes = null; // manual edits of the scenes; null = follow the recipe or th
 const SHOWS = [['titular', 'Titular'], ['pregunta', 'Pregunta'], ['palabras', 'Palabras'], ['cifra', 'Cifra'], ['dato', 'Dato'], ['cita', 'Cita'], ['foto', 'Foto'], ['pausa', 'Pausa']];
 const MIN_ESCENAS = 3, MAX_ESCENAS = 12;
 
-const watermark = (ctx) => {
-  if (!planOf(state).watermark) return;
+let tienda = null; // 'live' | 'test' | null while payments are closed
+let cobro = null; // id of the download being charged; kept until it succeeds, so a retry is not charged twice
+// Paid reels are on by default when there are any. The preview and the export follow it.
+const esPago = () => state.packs > 0 && $('#usar-paquete').checked;
+
+const marca = (ctx) => {
   ctx.save();
   ctx.font = '800 40px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const text = '⚡ Hecho con Rielo', w = ctx.measureText(text).width + 60;
@@ -36,7 +41,7 @@ const watermark = (ctx) => {
   ctx.fillStyle = '#ffd23f'; ctx.fillText(text, W / 2, H - 114);
   ctx.restore();
 };
-const view = player($('#preview'), { scale: 0.5, overlay: watermark });
+const view = player($('#preview'), { scale: 0.5, overlay: (ctx) => { if (!esPago()) marca(ctx); } });
 
 // ── header: today's quota ──
 function renderQuota() {
@@ -45,8 +50,8 @@ function renderQuota() {
   const bolts = Array.from({ length: Math.min(l.daily, 15) }, (_, i) => `<i class="${i < l.daily - l.day ? 'usado' : ''}"></i>`).join('');
   $('#cuota').innerHTML = `<span class="plan-chip">${esc(p.name)}</span>
     <span class="medidor" aria-hidden="true">${bolts}</span>
-    <span>Hoy te quedan <b>${l.day}</b> de ${l.daily}${l.packs ? ` + ${l.packs} de paquete` : ''}. Se reinicia en ${resetLabel()}.</span>`;
-  $('#mejorar').hidden = state.plan === 'negocio';
+    <span>Hoy te quedan <b>${l.day}</b> de ${l.daily} gratis${l.packs ? ` y <b>${l.packs}</b> de paquete` : ''}. Se reinicia en ${resetLabel()}.</span>`;
+  $('#paquete-campo').hidden = !l.packs;
 }
 
 // ── step 1: recipes ──
@@ -84,7 +89,7 @@ $('#ia-btn').addEventListener('click', async () => {
   b.disabled = true; b.textContent = 'Escribiendo el guion…';
   try {
     if (cfgStore.baseUrl) aiProject = await viralAI({ baseUrl: cfgStore.baseUrl, apiKey: cfgStore.apiKey, model: 'auto', timeout: 90 }, fields());
-    else aiProject = await viralRielo(API, fields());
+    else aiProject = await viralRielo(API, fields(), codigo());
     scenes = null;
     say('Guion listo.');
     renderScenes(); refresh();
@@ -99,7 +104,7 @@ function renderStyle() {
   $('#colores').innerHTML = Object.entries(THEMES).map(([id, t]) => `<button type="button" class="color" role="radio" aria-checked="${id === theme}" aria-label="${esc(t.name)}" title="${esc(t.name)}" data-theme="${id}"
     style="background: linear-gradient(135deg, ${t.bg} 0 45%, ${t.accent} 45% 75%, ${t.glow2} 75%)"></button>`).join('');
   const alcance = new Set(looksOf(load()));
-  $('#looks').innerHTML = LOOK_ORDER.map((id) => { const n = ESTILOS[id]?.name || id, ok = alcance.has(id); return `<button type="button" class="opcion${ok ? '' : ' bloqueado'}" role="radio" aria-checked="${id === cfgStore.look}" data-look="${id}" ${ok ? '' : 'aria-disabled="true" title="Disponible en un plan superior"'}>${ok ? '' : '🔒 '}${esc(n)}</button>`; }).join('') + (alcance.size < LOOK_ORDER.length ? `<p class="nota">Tu plan incluye ${alcance.size} de ${LOOK_ORDER.length} estilos. <a href="../#precios">Ver planes</a></p>` : '');
+  $('#looks').innerHTML = LOOK_ORDER.map((id) => { const n = ESTILOS[id]?.name || id, ok = alcance.has(id); return `<button type="button" class="opcion${ok ? '' : ' bloqueado'}" role="radio" aria-checked="${id === cfgStore.look}" data-look="${id}" ${ok ? '' : 'aria-disabled="true" title="Próximamente"'}>${ok ? '' : '🔒 '}${esc(n)}</button>`; }).join('') + (alcance.size < LOOK_ORDER.length ? `<p class="nota">Tu plan incluye ${alcance.size} de ${LOOK_ORDER.length} estilos. Los demás llegarán con los planes mensuales.</p>` : '');
   $('#musica').innerHTML = [['si', '🎵 Con música'], ['no', 'Sin música']].map(([id, n]) => `<button type="button" class="opcion" role="radio" aria-checked="${id === cfgStore.music}" data-music="${id}">${n}</button>`).join('');
 }
 document.querySelector('.paso:nth-of-type(3)').addEventListener('click', (e) => {
@@ -107,7 +112,7 @@ document.querySelector('.paso:nth-of-type(3)').addEventListener('click', (e) => 
   if (!t) return;
   if (t.dataset.theme) cfgStore.theme = t.dataset.theme;
   if (t.dataset.look) {
-    if (!new Set(looksOf(load())).has(t.dataset.look)) { say('Ese estilo es de un plan superior. Puedes probarlo en Pro o Negocio.', true); return; }
+    if (!new Set(looksOf(load())).has(t.dataset.look)) { say('Ese estilo llegará con los planes mensuales.', true); return; }
     cfgStore.look = t.dataset.look;
   }
   if (t.dataset.music) cfgStore.music = t.dataset.music;
@@ -196,8 +201,8 @@ function refresh() {
   const theme = cfgStore.theme || proj.theme;
   const images = photo && proj.photoAt >= 0 ? Object.assign([], { [proj.photoAt]: photo }) : [];
   view.show(proj, { theme, look: effLook(), images });
-  const secs = lengthOf(proj), max = planOf(state).maxSecs;
-  $('#datos-reel').textContent = `${proj.board.length} escenas, ${secs} s${secs > max ? ` (tu plan permite ${max} s)` : ''}. Toca el video para pausar.`;
+  const secs = lengthOf(proj), max = esPago() ? PACK_SECS : planOf(state).maxSecs;
+  $('#datos-reel').textContent = `${proj.board.length} escenas, ${secs} s${secs > max ? ` (el máximo es ${max} s)` : ''}. Toca el video para pausar.`;
   $('#descarga').hidden = true;
 }
 
@@ -209,32 +214,38 @@ $('#exportar').addEventListener('click', async () => {
   state = load();
   const ai = kind === 'viral';
   if (ai && !aiProject) { say('Primero toca «Escribir el guion con IA».', true); return; }
-  const want = { ai, secs: lengthOf(proj) };
+  const want = { ai, secs: lengthOf(proj), pack: esPago() };
   const c = check(state, want);
   if (!c.ok) { wall(c); return; }
   if (!canExport()) { say('Este navegador no puede crear el video. Usa Chrome o Edge actualizados.', true); return; }
 
-  const p = planOf(state), theme = cfgStore.theme || proj.theme;
+  const pago = c.from === 'pack', res = pago ? 1080 : planOf(state).res, theme = cfgStore.theme || proj.theme;
   const images = photo && proj.photoAt >= 0 ? Object.assign([], { [proj.photoAt]: photo }) : [];
   abort = new AbortController();
   $('#exportar').hidden = true; $('#progreso').hidden = false; say('');
   try {
     const blob = await exportMp4(proj, {
       theme, look: effLook(), images, music: cfgStore.music === 'si' ? 0.16 : 0, score: proj.score,
-      maxRes: p.res, overlay: p.watermark ? watermark : undefined,
+      maxRes: res, overlay: pago ? undefined : marca,
     }, {
       signal: abort.signal,
       onProgress: (f) => { const pc = Math.round((typeof f === 'number' ? f : f?.progress ?? 0) * 100); $('#prog-i').style.width = `${pc}%`; $('#prog-t').textContent = `Creando tu video… ${pc}%`; },
     });
-    save(spend(load(), want)); // the reel is charged only when the MP4 exists
+    // The reel is charged only when the MP4 exists.
+    if (pago) {
+      cobro ||= crypto.randomUUID();
+      const { packs } = await gastar(cobro);
+      cobro = null; save({ ...load(), packs });
+    } else save(spend(load(), want));
     const a = $('#descarga');
     if (a.href) URL.revokeObjectURL(a.href);
     a.href = URL.createObjectURL(blob);
     a.download = `rielo-${proj.title.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'reel'}.mp4`;
     a.hidden = false;
-    say(`Listo: ${(blob.size / 1048576).toFixed(1)} MB, ${p.res}p.${p.watermark ? ' Sin marca de agua desde el plan Creador.' : ''}`);
+    say(`Listo: ${(blob.size / 1048576).toFixed(1)} MB, ${res}p.${pago ? ' Se usó un reel de paquete.' : ' Con un paquete sale en 1080p y sin marca de agua.'}`);
     renderQuota();
   } catch (err) {
+    if (err.status === 401 || err.status === 402) { cobro = null; await sincronizar(); }
     say(abort.signal.aborted ? 'Cancelado. No se descontó ningún reel.' : `No se pudo crear el video: ${err.message}`, !abort.signal.aborted);
   } finally {
     $('#exportar').hidden = false; $('#progreso').hidden = true; $('#prog-i').style.width = '0';
@@ -242,56 +253,54 @@ $('#exportar').addEventListener('click', async () => {
 });
 $('#cancelar').addEventListener('click', () => abort?.abort());
 
-// ── plan wall ──
+// ── buying packs ──
+const boletos = () => PACKS.map((k) => `<button type="button" class="boton" data-pack="${k.id}" ${tienda ? '' : 'disabled'}>${k.reels} reels <span>${price(k.mxn)}</span></button>`).join('');
+const notaTienda = () => ({ live: 'Pagas en la página segura de Stripe. Precios en pesos mexicanos.', test: 'Modo de prueba: no se cobra dinero real.' })[tienda] || 'Los pagos abren pronto.';
 function wall(c) {
-  const titles = { dia: 'Se acabaron tus reels de hoy', 'sin-ia': 'La IA es de los planes de pago', ia: 'Se acabaron tus reels con IA de hoy', largo: 'Este reel es más largo que tu plan', voces: 'Se acabaron tus voces del mes' };
-  $('#muro-t').textContent = titles[c.reason] || titles.dia;
-  $('#muro-por').textContent = reasonText(c);
-  const cur = state.plan, order = ['gratis', 'creador', 'pro', 'negocio'];
-  const ups = order.filter((id) => order.indexOf(id) > order.indexOf(cur)).slice(0, 2)
-    .map((id) => `<button class="boton" data-buy='${JSON.stringify({ plan: id })}' value="comprar">Plan ${PLANS[id].name}: ${PLANS[id].daily} al día <span>${price(PLANS[id].mxn)}/mes</span></button>`);
-  const packs = c.reason === 'largo' ? [] : PACKS.slice(0, 2).map((k) => `<button class="boton secundario" data-buy='${JSON.stringify({ pack: k.id })}' value="comprar">${k.reels} reels sueltos <span>${price(k.mxn)}</span></button>`);
-  $('#muro-opciones').innerHTML = [...ups, ...packs].join('');
+  const titles = { 'sin-ia': 'Descarga este reel con un paquete', largo: 'Este reel es muy largo' };
+  const cabe = lengthOf(proj) <= PACK_SECS;
+  $('#muro-t').textContent = titles[c.reason] || 'Se acabó tu reel gratis de hoy';
+  $('#muro-por').textContent = c.reason === 'largo' ? `Dura más de ${c.limit} s. Acorta las escenas${cabe ? ' o usa un reel de paquete' : ''}.` : reasonText(c);
+  $('#muro-opciones').innerHTML = cabe ? boletos() : '';
+  $('#muro-nota').textContent = cabe ? notaTienda() : '';
   $('#muro').showModal();
 }
-$('#muro-opciones').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-buy]');
-  if (!b) return;
-  save(buy(load(), JSON.parse(b.dataset.buy)));
-  renderQuota(); refresh();
-  say('Compra simulada activada. Ya puedes descargar tu reel.');
-});
-
-// ── planes (contratación simulada) ──
-const PERIODO = () => document.querySelector('input[name="periodo-app"]:checked')?.value || 'mensual';
-function renderPlanes() {
-  const s = load(), actual = s.plan, anual = PERIODO() === 'anual';
-  $('#planes-app').innerHTML = Object.entries(PLANS).map(([id, p]) => {
-    const precio = anual && p.yearly ? p.yearly : p.mxn;
-    const esActual = id === actual && (s.billing === 'anual') === anual;
-    const pie = esActual ? '<span class="nota">Plan actual</span>'
-      : id === 'gratis' ? '<span class="nota">Plan base</span>'
-      : `<button type="button" class="boton" data-plan="${id}" data-billing="${anual ? 'anual' : 'mensual'}">Contratar (simulado)</button>`;
-    return `<article class="plan-app${p.best ? ' destacado' : ''}${esActual ? ' actual' : ''}">
-      <h3>${esc(p.name)}</h3>
-      <p class="precio-app">${price(precio)} <small>MXN ${anual ? '/año' : '/mes'}</small></p>
-      <p class="nota">${esc(p.pitch)}</p>
-      <ul>${p.perks.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
-      ${pie}
-    </article>`;
-  }).join('');
+function renderCompra() {
+  $('#paquetes-app').innerHTML = boletos();
+  $('#compra-nota').textContent = notaTienda();
+  $('#mi-codigo').textContent = codigo() || 'todavía no tienes';
+  $('#copiar-codigo').hidden = !codigo();
 }
-$('#mejorar').addEventListener('click', () => { renderPlanes(); $('#planes-dlg').showModal(); });
-document.querySelectorAll('input[name="periodo-app"]').forEach((r) => r.addEventListener('change', renderPlanes));
-$('#planes-app').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-plan]');
+$('#mejorar').addEventListener('click', () => { renderCompra(); $('#compra-dlg').showModal(); });
+for (const [lista, aviso] of [['#muro-opciones', '#muro-nota'], ['#paquetes-app', '#compra-nota']]) $(lista).addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-pack]'), nota = $(aviso);
   if (!b) return;
-  const plan = b.dataset.plan, billing = b.dataset.billing;
-  if (!confirm(`Contratar ${PLANS[plan].name} (${billing}) en simulación? No se cobra nada.`)) return;
-  save(buy(load(), { plan, billing }));
-  renderQuota(); renderStyle(); renderPlanes(); refresh();
-  say(`Plan ${PLANS[plan].name} activado en simulación.`);
+  // The AI script survives the trip to Stripe.
+  if (kind === 'viral' && aiProject) try { sessionStorage.setItem('rielo.guion', JSON.stringify({ tema: fields().tema, project: current() })); } catch { /* not essential */ }
+  b.disabled = true; nota.textContent = 'Abriendo Stripe…';
+  try { await comprar(b.dataset.pack); } catch (err) { nota.textContent = err.message; b.disabled = false; }
 });
+$('#copiar-codigo').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(codigo()); $('#compra-nota').textContent = 'Código copiado. Guárdalo.'; }
+  catch { $('#compra-nota').textContent = 'Selecciona el código y cópialo a mano.'; }
+});
+$('#usar-codigo').addEventListener('click', async () => {
+  const t = $('#codigo').value.trim();
+  try {
+    const s = await saldo(t);
+    if (!s.packs) throw new Error('Ese código no tiene reels.');
+    ponCodigo(t); $('#codigo').value = '';
+    await sincronizar(); renderCompra();
+    $('#compra-nota').textContent = `Listo: tienes ${s.packs} reels de paquete.`;
+  } catch (err) { $('#compra-nota').textContent = err.message; }
+});
+$('#usar-paquete').addEventListener('change', refresh);
+async function sincronizar() {
+  let packs = 0;
+  if (codigo()) try { packs = (await saldo()).packs; } catch (e) { packs = e.status === 401 ? 0 : load().packs; }
+  if (packs === load().packs) return;
+  save({ ...load(), packs }); renderQuota(); refresh();
+}
 
 // ── publicar y producción ──
 $('#cuenta').value = cfgStore.cuenta || '';
@@ -342,9 +351,7 @@ $('#produccion').addEventListener('click', (e) => {
 });
 renderProduccion();
 
-// ── prototype settings ──
-$('#medianoche').addEventListener('click', () => { const s = load(); s.day = '1970-01-01'; save(s); renderQuota(); say('Listo: es un nuevo día y tu cuota se reinició.'); });
-$('#reiniciar').addEventListener('click', () => { reset(); renderQuota(); refresh(); say('Volviste al plan Gratis.'); });
+// ── advanced settings ──
 $('#motor-url').value = cfgStore.baseUrl;
 $('#motor-key').value = cfgStore.apiKey;
 $('#motor-url').addEventListener('change', (e) => { cfgStore.baseUrl = e.target.value.trim(); keep(); renderFields(); });
@@ -358,3 +365,18 @@ renderQuota(); renderRecipes(); renderFields();
 if (traido?.project) $('#campos input[name="tema"]').value = traido.tema;
 renderStyle(); renderScenes(); refresh();
 setInterval(renderQuota, 60000);
+
+// Back from Stripe, or a payment that was still pending on an earlier visit.
+modo().then((m) => { tienda = m; if ($('#compra-dlg').open) renderCompra(); });
+(async () => {
+  const compra = new URLSearchParams(location.search).get('compra');
+  if (compra) { history.replaceState(null, '', location.pathname); say('Confirmando tu pago…'); }
+  const r = await reclamar(compra);
+  await sincronizar();
+  if (r.ok) {
+    say(`Pago confirmado. Tienes ${load().packs} reels de paquete.`);
+    renderCompra(); $('#compra-dlg').showModal();
+    $('#compra-nota').textContent = 'Pago confirmado. Guarda tu código: sirve para usar tus reels en otro teléfono o si borras los datos del navegador.';
+  } else if (r.pending) say('Tu pago está en proceso. Tus reels aparecerán aquí cuando se confirme.');
+  else if (compra) say('Todavía no vemos tu pago. Si ya pagaste, vuelve a abrir la app en unos minutos.', true);
+})();

@@ -52,7 +52,7 @@ export default function ProbarIA() {
             </>
           )}
         </div>
-        <p className="nota">Gratis y sin registro, con un límite diario. La IA puede equivocarse: revisa antes de publicar.</p>
+        <p className="nota">Escribir el guion es gratis, con un límite diario. Descargar el video usa un reel de paquete. La IA puede equivocarse: revisa antes de publicar.</p>
       </div>
       <div className="telefono"><canvas ref={canvas} role="img" aria-label="Vista previa del reel escrito por la IA" /></div>
     </section>

@@ -112,11 +112,11 @@ export function build(kind, fields, { photo = null } = {}) {
 const viralProject = (out, f) => project(viralLines(out), { mood: 'asombro', theme: 'rayo', title: out.title || f.tema });
 
 // The AI recipe through Rielo's own Worker: the AI is included, the user sets up nothing.
-export async function viralRielo(api, fields) {
+export async function viralRielo(api, fields, token) {
   const f = clean(fields);
   let r;
   try {
-    r = await fetch(`${api}/api/generate`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ fields: f }), signal: AbortSignal.timeout(100000) });
+    r = await fetch(`${api}/api/generate`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ fields: f, token: token || undefined }), signal: AbortSignal.timeout(100000) });
   } catch { throw new Error('No se pudo conectar con la IA de Rielo. Revisa tu conexión e intenta otra vez.'); }
   const out = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(out.error || 'La IA no respondió. Intenta otra vez.');

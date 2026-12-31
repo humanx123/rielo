@@ -1,15 +1,12 @@
 import { PLANS, PACKS, FOUNDER, price, monthlyOfYear } from '../plans.js';
-import { foundersSold } from '../account.js';
 
-// Plans, packs and the founder license. Each buy button calls onBuy with the item.
-export default function Precios({ periodo, setPeriodo, onBuy }) {
-  const left = Math.max(0, FOUNDER.limit - foundersSold());
-
+// Plans, packs and the founder license. Only the packs are on sale; the rest waits until what it promises exists.
+export default function Precios({ periodo, setPeriodo, onBuy, abierto }) {
   return (
     <section id="precios" className="precios">
       <header className="precios-cabeza">
         <h2>Precios claros, en pesos</h2>
-        <p>Tu cuota de reels se reinicia cada medianoche. Cancelas cuando quieras.</p>
+        <p>Hoy puedes usar Rielo gratis o comprar reels sueltos. Los planes mensuales llegan pronto.</p>
         <div className="periodo" role="radiogroup" aria-label="Forma de pago">
           {['mensual', 'anual'].map((p) => (
             <label key={p} className={periodo === p ? 'on' : ''}>
@@ -37,9 +34,7 @@ export default function Precios({ periodo, setPeriodo, onBuy }) {
               <p className="pitch">{p.pitch}</p>
               <ul>{p.perks.map((x) => <li key={x}>{x}</li>)}</ul>
               {p.mxn ? (
-                <button className={`boton${p.best ? '' : ' secundario'}`} onClick={() => onBuy({ plan: id, billing: periodo })}>
-                  Elegir {p.name}
-                </button>
+                <button className="boton secundario" disabled>Próximamente</button>
               ) : (
                 <a className="boton secundario" href="./app/">Empezar gratis</a>
               )}
@@ -50,12 +45,12 @@ export default function Precios({ periodo, setPeriodo, onBuy }) {
 
       <div className="paquetes">
         <div>
-          <h2>¿Sin suscripción? Compra reels sueltos</h2>
-          <p>Los paquetes no caducan. Se usan cuando se acaba tu cuota del día y también sirven para los reels con IA.</p>
+          <h2>Compra reels sueltos</h2>
+          <p>Sin suscripción y sin caducidad. Cada reel sale en 1080p, sin marca de agua, y puede escribirlo la IA.{!abierto && ' Los pagos abren pronto.'}</p>
         </div>
         <div className="boletos">
           {PACKS.map((k) => (
-            <button key={k.id} className="boleto" onClick={() => onBuy({ pack: k.id })}>
+            <button key={k.id} className="boleto" disabled={!abierto} onClick={() => onBuy({ pack: k.id })}>
               <span className="talon"><b>{k.reels}</b> reels</span>
               <span className="que">
                 <strong>Paquete de {k.reels}</strong>
@@ -71,13 +66,12 @@ export default function Precios({ periodo, setPeriodo, onBuy }) {
         <div>
           <h2 id="fundador-t">Licencia Fundador: pagas una vez</h2>
           <p>Para los primeros 200: el plan Creador de por vida (5 reels al día, 2 con IA y 10 voces al mes) y voz en las decisiones del producto.</p>
-          <p className="quedan">{left ? `Quedan ${left} de ${FOUNDER.limit} licencias.` : 'Se agotaron las licencias de fundador.'}</p>
         </div>
         <div className="fundador-precio">
           <strong>{price(FOUNDER.mxn)}</strong>
           <span>pago único</span>
-          <button className="boton rosa" disabled={!left} onClick={() => onBuy({ founder: true })}>
-            Quiero ser fundador
+          <button className="boton rosa" disabled>
+            Próximamente
           </button>
         </div>
       </aside>

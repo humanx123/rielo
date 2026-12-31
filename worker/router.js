@@ -7,6 +7,7 @@ export const PROVIDERS = {
   deepseek: { url: 'https://api.deepseek.com/v1', secret: 'DEEPSEEK_API_KEY' },
   groq: { url: 'https://api.groq.com/openai/v1', secret: 'GROQ_API_KEY' },
   gemini: { url: 'https://generativelanguage.googleapis.com/v1beta/openai', secret: 'GEMINI_API_KEY' },
+  freellmapi: { urlVar: 'FREELLMAPI_URL', secret: 'FREELLMAPI_API_KEY' }, // the owner's FreeLLMAPI server; its address is set in the panel
   openrouter: { url: 'https://openrouter.ai/api/v1', secret: 'OPENROUTER_API_KEY' },
 };
 
@@ -14,7 +15,7 @@ export const steps = (text) => String(text || '').split(',').map((s) => s.trim()
   const i = s.indexOf(':');
   return { provider: s.slice(0, i), model: s.slice(i + 1) };
 });
-export const chain = (text, env) => steps(text).filter(({ provider }) => (provider === 'workers-ai' ? !!env.AI : !!env[PROVIDERS[provider]?.secret]));
+export const chain = (text, env) => steps(text).filter(({ provider }) => (provider === 'workers-ai' ? !!env.AI : !!env[PROVIDERS[provider]?.secret] && (!PROVIDERS[provider].urlVar || !!env[PROVIDERS[provider].urlVar])));
 
 export function parseJson(text) {
   const s = String(text || '');
@@ -31,7 +32,7 @@ export async function ask({ provider, model }, body, env) {
     return typeof text === 'object' ? JSON.stringify(text) : text;
   }
   const p = PROVIDERS[provider];
-  const r = await fetch(`${p.url}/chat/completions`, {
+  const r = await fetch(`${p.url || env[p.urlVar]}/chat/completions`, {
     method: 'POST', signal,
     headers: { authorization: `Bearer ${env[p.secret]}`, 'content-type': 'application/json' },
     body: JSON.stringify({ model, ...body }),

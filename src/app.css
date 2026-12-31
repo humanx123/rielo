@@ -9,7 +9,7 @@
 .cuota .medidor i.usado { background: var(--linea); border-color: var(--linea); }
 
 .taller { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 380px); gap: clamp(1.2rem, 3vw, 2.5rem); padding: clamp(1rem, 3vw, 2rem); max-width: 1180px; margin: 0 auto; align-items: start; }
-@media (max-width: 820px) { .taller { grid-template-columns: 1fr; } .vista { order: -1; } }
+@media (max-width: 820px) { .taller { grid-template-columns: minmax(0, 1fr); } .paso { min-width: 0; } .vista { order: -1; } }
 
 .pasos-app { display: grid; gap: 1.2rem; }
 .paso { border: 3px solid var(--tinta); border-radius: var(--r-letrero); background: var(--blanco); padding: 1.2rem 1.3rem 1.4rem; margin: 0; display: grid; gap: .9rem; min-width: 0; }

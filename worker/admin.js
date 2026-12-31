@@ -2,6 +2,7 @@
 // Provider keys are stored in KV encrypted with the secret CONFIG_KEY and are never sent back to the browser.
 import page from './admin.html';
 import { PROVIDERS, steps, ask } from './router.js';
+import { stripe, modeOf, register } from './pay.js';
 
 const enc = new TextEncoder(), dec = new TextDecoder();
 const b64 = (b) => btoa(String.fromCharCode(...new Uint8Array(b)));
@@ -23,7 +24,7 @@ const readConfig = async (env) => (await env.ACCOUNTS.get('config', 'json')) || 
 /** The Worker's env with the panel's settings and keys on top. */
 export async function settings(env) {
   const c = await readConfig(env), out = { ...env };
-  for (const k of ['AI_CHAIN', 'AI_CHAIN_PRO', 'DEMO_PER_IP', 'DEMO_PER_DAY']) if (c[k] != null) out[k] = c[k];
+  for (const k of ['AI_CHAIN', 'AI_CHAIN_PRO', 'DEMO_PER_IP', 'DEMO_PER_DAY', 'FREELLMAPI_URL']) if (c[k] != null) out[k] = c[k];
   for (const [p, sealed] of Object.entries(c.keys || {})) {
     if (!PROVIDERS[p]) continue;
     try { out[PROVIDERS[p].secret] = await open(env, sealed); } catch { console.error('No se pudo descifrar la llave de', p); }
@@ -32,12 +33,20 @@ export async function settings(env) {
   return out;
 }
 
-/** Problem with a Stripe key's shape, or null. Test keys only until real charges are built and tested. */
+/** Problem with a Stripe key's shape, or null. */
 export function stripeKeyError(key) {
-  if (/^(sk|rk)_test_[A-Za-z0-9_]{10,300}$/.test(key)) return null;
-  if (/^(sk|rk)_live_/.test(key)) return 'Esa clave cobra dinero real. Por ahora usa la de prueba, que empieza con sk_test_.';
-  if (/^pk_/.test(key)) return 'Esa es la clave publicable. Copia la clave secreta, que empieza con sk_test_.';
-  return 'Esa no es una clave de API de Stripe. La correcta empieza con sk_test_.';
+  if (/^(sk|rk)_(test|live)_[A-Za-z0-9_]{10,300}$/.test(key)) return null;
+  if (/^pk_/.test(key)) return 'Esa es la clave publicable. Copia la clave secreta, que empieza con sk_live_.';
+  return 'Esa no es una clave de API de Stripe. La correcta empieza con sk_live_ (o sk_test_ para probar).';
+}
+
+/** The FreeLLMAPI address, clean. Throws what is wrong with it. */
+export function llmUrl(text) {
+  let u;
+  try { u = new URL(String(text || '').trim()); } catch { throw new Error('Escribe la dirección completa, con https://'); }
+  if (/^(localhost$|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[)/.test(u.hostname)) throw new Error('Esa dirección sólo existe en tu PC o en tu red. Cloudflare necesita una dirección pública.');
+  if (u.protocol !== 'https:' || /^[\d.]+$/.test(u.hostname)) throw new Error('Cloudflare necesita un dominio con https://, no una IP directa.');
+  return `${(u.origin + u.pathname).replace(/\/+$/, '').replace(/\/v1$/, '')}/v1`;
 }
 
 // ── session: signed cookie ──
@@ -93,9 +102,9 @@ export async function admin(req, env, url, day) {
   if (path === '/state' && req.method === 'GET') {
     const c = await readConfig(env), s = await settings(env);
     return json({
-      providers: Object.keys(PROVIDERS).map((id) => ({ id, set: !!s[PROVIDERS[id].secret], from: c.keys?.[id] ? 'panel' : env[PROVIDERS[id].secret] ? 'cloudflare' : null })),
+      providers: Object.keys(PROVIDERS).filter((id) => id !== 'freellmapi').map((id) => ({ id, set: !!s[PROVIDERS[id].secret], from: c.keys?.[id] ? 'panel' : env[PROVIDERS[id].secret] ? 'cloudflare' : null })),
       chain: s.AI_CHAIN, chainPro: s.AI_CHAIN_PRO || '', perIp: Number(s.DEMO_PER_IP), perDay: Number(s.DEMO_PER_DAY),
-      usage: await limiter.usage(day), stripe: !!s.STRIPE_SECRET_KEY,
+      usage: await limiter.usage(day), stripe: modeOf(s), llm: { url: s.FREELLMAPI_URL || '', set: !!s.FREELLMAPI_API_KEY },
     });
   }
 
@@ -113,19 +122,56 @@ export async function admin(req, env, url, day) {
   }
 
   if (path === '/stripe' && req.method === 'POST') {
-    const c = await readConfig(env);
+    const c = await readConfig(env), key = String(body.key || '').trim(), cfg = { ...env, STRIPE_SECRET_KEY: key };
+    let warn = '';
     if (body.key === null) delete c.stripe;
     else {
-      const key = String(body.key || '').trim(), err = stripeKeyError(key);
+      const err = stripeKeyError(key);
       if (err) return json({ error: err }, 400);
-      // 403 = a restricted key without access to the balance: the key itself is good.
-      const r = await fetch('https://api.stripe.com/v1/balance', { headers: { authorization: `Bearer ${key}` } }).catch(() => null);
-      if (r?.status === 401) return json({ error: 'Stripe rechazó la clave. Cópiala completa otra vez.' }, 400);
-      if (!r || (!r.ok && r.status !== 403)) return json({ error: 'Stripe no respondió. Intenta otra vez.' }, 502);
+      try { await stripe(cfg, '/checkout/sessions?limit=1'); } catch (e) {
+        if (e.status === 401) return json({ error: 'Stripe rechazó la clave. Cópiala completa otra vez.' }, 400);
+        if (e.status === 403) return json({ error: 'A esa clave le falta permiso para Checkout Sessions. Usa la clave secreta normal.' }, 400);
+        return json({ error: 'Stripe no respondió. Intenta otra vez.' }, 502);
+      }
+      const a = await stripe(cfg, '/account').catch(() => null); // a restricted key may not read this
+      if (modeOf(cfg) === 'live' && a?.charges_enabled === false) return json({ error: 'La clave es buena, pero Stripe aún no permite cobrar en tu cuenta. Termina la activación en Stripe y vuelve a guardarla.' }, 400);
+      try { await register(cfg, `${url.origin}/api/webhook`); } catch (e) {
+        console.error('webhook', e.message);
+        warn = 'Falta el aviso automático de pagos: las compras se acreditan cuando el cliente vuelve a la app, y los reembolsos no descuentan reels.';
+      }
       c.stripe = await seal(env, key);
     }
     await env.ACCOUNTS.put('config', JSON.stringify(c));
+    return json({ ok: true, warn, mode: modeOf(cfg) });
+  }
+
+  if (path === '/freellmapi' && req.method === 'POST') {
+    const c = await readConfig(env), s = await settings(env);
+    const others = (t) => steps(t).filter((x) => x.provider !== 'freellmapi').map((x) => `${x.provider}:${x.model}`);
+    c.keys ||= {};
+    if (body.url === null) {
+      delete c.keys.freellmapi; delete c.FREELLMAPI_URL;
+      if (others(s.AI_CHAIN).length) c.AI_CHAIN = others(s.AI_CHAIN).join(', ');
+      c.AI_CHAIN_PRO = others(s.AI_CHAIN_PRO).join(', ');
+    } else {
+      let address;
+      try { address = llmUrl(body.url); } catch (e) { return json({ error: e.message }, 400); }
+      const key = String(body.key || '').trim() || (address === s.FREELLMAPI_URL ? s.FREELLMAPI_API_KEY : '');
+      if (!/^[\x21-\x7e]{8,400}$/.test(key || '')) return json({ error: 'Pega la API global de FreeLLMAPI (empieza con freellmapi-).' }, 400);
+      try {
+        const text = await ask({ provider: 'freellmapi', model: 'auto' }, { messages: [{ role: 'user', content: 'Responde sólo: listo' }], max_tokens: 300 }, { FREELLMAPI_URL: address, FREELLMAPI_API_KEY: key });
+        if (!text) throw new Error('respuesta vacía');
+      } catch (e) { return json({ error: `FreeLLMAPI no respondió en esa dirección (${e.message}). No se guardó nada.` }, 400); }
+      c.FREELLMAPI_URL = address; c.keys.freellmapi = await seal(env, key);
+      if (!steps(s.AI_CHAIN).some((x) => x.provider === 'freellmapi')) c.AI_CHAIN = ['freellmapi:auto', ...others(s.AI_CHAIN)].join(', ');
+    }
+    await env.ACCOUNTS.put('config', JSON.stringify(c));
     return json({ ok: true });
+  }
+
+  if (path === '/ip' && req.method === 'GET') {
+    const t = await fetch('https://cloudflare.com/cdn-cgi/trace').then((r) => r.text()).catch(() => '');
+    return json({ ip: /^ip=(.+)$/m.exec(t)?.[1] || null });
   }
 
   if (path === '/config' && req.method === 'POST') {
