@@ -6,12 +6,13 @@ import { LOOKS as ESTILOS } from './engine/looks.js';
 import { publicar } from './publish.js';
 import { variantesGancho } from './hooks.js';
 import { loadReels, guardar, cambiar, quitar, ESTADOS } from './production.js';
-import { RECIPES, build, project, viralAI, lengthOf } from './recipes.js';
+import { RECIPES, build, project, viralAI, viralRielo, lengthOf } from './recipes.js';
 import { load, save, reset } from './account.js';
 import { player } from './demo.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const API = import.meta.env.VITE_API || 'https://rielo-api.mdatosinfo.workers.dev'; // Rielo's Worker (worker/)
 const SETTINGS = 'rielo.settings';
 const cfgStore = { ...{ theme: null, look: 'limpio', music: 'si', baseUrl: '', apiKey: '' }, ...JSON.parse(localStorage.getItem(SETTINGS) || '{}') };
 const keep = () => localStorage.setItem(SETTINGS, JSON.stringify(cfgStore));
@@ -63,11 +64,11 @@ $('#recetas').addEventListener('click', (e) => {
 // ── step 2: fields ──
 function renderFields() {
   const r = RECIPES[kind];
-  $('#receta-hint').textContent = r.ai ? 'Escribe el tema y tu cuenta. La IA arma un guion con datos reales.' : 'Ya viene un ejemplo: cámbialo por los datos de tu negocio.';
+  $('#receta-hint').textContent = r.ai ? 'Escribe el tema y tu cuenta. La IA arma el guion y tú lo revisas.' : 'Ya viene un ejemplo: cámbialo por los datos de tu negocio.';
   $('#campos').innerHTML = r.fields.map(([id, label, ph]) => `<label class="campo"><span>${esc(label)}</span><input name="${id}" value="${esc(ph)}" maxlength="90" /></label>`).join('');
   $('#foto-campo').hidden = !r.photo;
   $('#ia-zona').hidden = !r.ai;
-  if (r.ai) $('#ia-nota').textContent = cfgStore.baseUrl ? 'Se usará el motor de IA de los ajustes.' : 'Sin motor de IA configurado se muestra un guion de ejemplo (IA simulada).';
+  if (r.ai) $('#ia-nota').textContent = cfgStore.baseUrl ? 'Se usará el motor de IA de los ajustes.' : 'La IA está incluida: no configuras nada. Revisa los datos antes de publicar.';
 }
 const fields = () => Object.fromEntries([...document.querySelectorAll('#campos input')].map((i) => [i.name, i.value.trim() || i.defaultValue]));
 
@@ -83,9 +84,9 @@ $('#ia-btn').addEventListener('click', async () => {
   b.disabled = true; b.textContent = 'Escribiendo el guion…';
   try {
     if (cfgStore.baseUrl) aiProject = await viralAI({ baseUrl: cfgStore.baseUrl, apiKey: cfgStore.apiKey, model: 'auto', timeout: 90 }, fields());
-    else { await new Promise((r) => setTimeout(r, 900)); aiProject = build('viral', fields()); }
+    else aiProject = await viralRielo(API, fields());
     scenes = null;
-    say(cfgStore.baseUrl ? 'Guion listo.' : 'Guion de ejemplo listo (IA simulada).');
+    say('Guion listo.');
     renderScenes(); refresh();
   } catch (err) { say(err.message, true); } finally { b.disabled = false; b.textContent = '⚡ Escribir el guion con IA'; }
 });

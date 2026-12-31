@@ -3,7 +3,7 @@
 import { phrases, phraseTimes, videoLength } from './engine/scenes.js';
 import { autoScore } from './engine/music.js';
 import { askJson } from './engine/llm.js';
-import { viralPrompt } from './prompt.js';
+import { viralPrompt, viralLines } from './prompt.js';
 
 export const RECIPES = {
   producto: {
@@ -109,16 +109,24 @@ export function build(kind, fields, { photo = null } = {}) {
   throw new Error(`Receta desconocida: ${kind}`);
 }
 
-// The AI recipe through the gateway (the business's FreeLLMAPI with paid keys behind a quota check).
+const viralProject = (out, f) => project(viralLines(out), { mood: 'asombro', theme: 'rayo', title: out.title || f.tema });
 
+// The AI recipe through Rielo's own Worker: the AI is included, the user sets up nothing.
+export async function viralRielo(api, fields) {
+  const f = clean(fields);
+  let r;
+  try {
+    r = await fetch(`${api}/api/generate`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ fields: f }), signal: AbortSignal.timeout(100000) });
+  } catch { throw new Error('No se pudo conectar con la IA de Rielo. Revisa tu conexión e intenta otra vez.'); }
+  const out = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(out.error || 'La IA no respondió. Intenta otra vez.');
+  return viralProject(out, f);
+}
 
+// The same recipe through the user's own gateway (prototype settings).
 export async function viralAI(cfg, fields, opts = {}) {
   const f = clean(fields);
-  const out = await askJson(cfg, viralPrompt(f.tema, f.cuenta), opts);
-  const shows = ['pregunta', 'titular', 'palabras', 'cifra', 'dato', 'cita', 'pausa'];
-  const lines = (out?.lines || []).filter((l) => l?.text).slice(0, 9).map((l) => ({ text: l.text, show: shows.includes(l.show) ? l.show : 'titular', headline: l.headline, value: l.value }));
-  if (lines.length < 3) throw new Error('La IA no devolvió un guion válido. Intenta otra vez.');
-  return project(lines, { mood: 'asombro', theme: 'rayo', title: out.title || f.tema });
+  return viralProject(await askJson(cfg, viralPrompt(f.tema, f.cuenta), opts), f);
 }
 
 // Prototype stand-in for the AI recipe: a finished example with a real reference.

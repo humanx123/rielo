@@ -1,15 +1,17 @@
-// Rielo API (contract sketch, NOT deployed). Cloudflare Worker + KV.
-// The business AI key lives only here (secret AI_KEY), never in the app. Every AI call checks the plan and the daily quota first.
+// Rielo API. Cloudflare Worker + KV + Workers AI + one Durable Object (daily limits).
+// The AI is part of the product: the app sends a topic, never a key. Every AI call passes a limit first.
 //
-//   POST /api/generate   { token, recipe: 'viral', fields }      → { lines, title }  (spends one AI reel)
+//   POST /api/generate   { token?, fields: { tema, cuenta } }     → { title, lines }
+//        without token: public demo, capped per IP and for the whole service. With token: the account's plan and quota.
 //   GET  /api/me         ?token=…                                 → { plan, left }
 //   POST /api/checkout   { token, item: { plan|pack|founder } }   → { url }           (payment provider checkout)
 //   POST /api/webhook    (from the payment provider)              → activates the purchase
 //
-// Bindings: KV ACCOUNTS, secrets AI_KEY, AI_URL (an OpenAI-compatible router such as FreeLLMAPI loaded with PAID keys),
-// PAY_SECRET (webhook signature). The quota rules are the same file the app uses.
-import { check, spend, buy, left, fresh } from '../src/plans.js';
-import { viralPrompt } from '../src/prompt.js';
+// Models: vars AI_CHAIN and AI_CHAIN_PRO (see router.js). The quota rules are the same file the app uses.
+import { check, spend, buy, left, fresh, dayKey } from '../src/plans.js';
+import { viralPrompt, viralLines } from '../src/prompt.js';
+import { chain, route, parseJson } from './router.js';
+export { Limiter } from './limiter.js';
 
 // Skills: Claude Code skill text (SKILL.md + its .md references) uploaded to KV as `skill:<name>` by worker/skills-sync.mjs.
 // They are not in git; the Worker sends them to the model as system instructions. Cached per isolate.
@@ -23,15 +25,17 @@ async function skillText(env) {
   }
   return parts.join('\n\n');
 }
-// Model by plan: paid plans get the stronger model. 'auto' lets FreeLLMAPI walk its fallback chain.
-const modelFor = (env, plan) => (plan === 'pro' || plan === 'negocio') ? (env.MODEL_PRO || env.MODEL_DEFAULT || 'auto') : (env.MODEL_DEFAULT || 'auto');
+const chainFor = (env, plan) => chain((plan === 'pro' || plan === 'negocio') && env.AI_CHAIN_PRO || env.AI_CHAIN, env);
+
+// Workers run in UTC: shift the clock so the quota resets at midnight in central Mexico (UTC-6, no daylight saving).
+const nowMx = () => new Date(Date.now() - 6 * 3600e3);
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' } });
 
 async function account(env, token) {
-  if (!token || token.length < 20) return null;
+  if (typeof token !== 'string' || token.length < 20) return null;
   const raw = await env.ACCOUNTS.get(`acct:${token}`);
-  return raw ? fresh(JSON.parse(raw)) : null;
+  return raw ? fresh(JSON.parse(raw), nowMx()) : null;
 }
 const save = (env, token, s) => env.ACCOUNTS.put(`acct:${token}`, JSON.stringify(s));
 
@@ -42,29 +46,40 @@ export default {
 
     if (url.pathname === '/api/me') {
       const s = await account(env, url.searchParams.get('token'));
-      return s ? json({ plan: s.plan, founder: !!s.founder, left: left(s) }) : json({ error: 'Cuenta no encontrada' }, 401);
+      return s ? json({ plan: s.plan, founder: !!s.founder, left: left(s, nowMx()) }) : json({ error: 'Cuenta no encontrada' }, 401);
     }
 
     if (url.pathname === '/api/generate' && req.method === 'POST') {
-      const { token, fields = {} } = await req.json();
-      const s = await account(env, token);
-      if (!s) return json({ error: 'Inicia sesión' }, 401);
-      const c = check(s, { ai: true });
-      if (!c.ok) return json({ error: 'Sin reels con IA por hoy', reason: c.reason }, 402);
+      const { token, fields } = await req.json().catch(() => ({}));
+      const tema = String(fields?.tema || '').trim().slice(0, 200);
+      if (!tema) return json({ error: 'Escribe un tema' }, 400);
+      const s = token ? await account(env, token) : null;
+      if (token && !s) return json({ error: 'Inicia sesión' }, 401);
+      if (s) {
+        const c = check(s, { ai: true }, nowMx());
+        if (!c.ok) return json({ error: 'Sin reels con IA por hoy', reason: c.reason }, 402);
+      } else {
+        // Counted before calling the model, so failures and parallel requests can't pass the cap.
+        const ip = req.headers.get('cf-connecting-ip') || 'local';
+        const full = await env.LIMITER.getByName('global').take(dayKey(nowMx()), [[`ip:${ip}`, Number(env.DEMO_PER_IP) || 5], ['demo', Number(env.DEMO_PER_DAY) || 40]]);
+        if (full) return json({ error: full === 'demo' ? 'La demostración con IA llegó a su límite de hoy. Vuelve mañana.' : 'Ya usaste tus guiones de prueba de hoy. Vuelve mañana.', reason: 'demo' }, 429);
+      }
       const skills = await skillText(env);
-      const messages = [{ role: 'user', content: viralPrompt(String(fields.tema || '').slice(0, 200), String(fields.cuenta || '').slice(0, 40)) }];
+      const messages = [{ role: 'user', content: viralPrompt(tema, String(fields.cuenta || '').slice(0, 40)) }];
       if (skills) messages.unshift({ role: 'system', content: `Eres el guionista de Rielo. Aplica estas guías al escribir; adapta los ejemplos al español de México y no inventes datos.\n\n${skills}` });
-      const r = await fetch(`${env.AI_URL}/v1/chat/completions`, {
-        method: 'POST',
-        headers: { authorization: `Bearer ${env.AI_KEY}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ model: modelFor(env, s.plan), temperature: 0.7, messages }),
-      });
-      if (!r.ok) return json({ error: 'La IA no respondió, no se descontó nada' }, 502);
-      const text = (await r.json()).choices?.[0]?.message?.content || '';
       let out;
-      try { out = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)); } catch { return json({ error: 'Respuesta inválida, no se descontó nada' }, 502); }
-      await save(env, token, spend(s, { ai: true })); // charged only after a usable script
-      return json(out);
+      try {
+        out = await route(chainFor(env, s?.plan), { messages, temperature: 0.7, max_tokens: 3000 }, env, (text) => {
+          const j = parseJson(text);
+          return { title: String(j.title || tema), lines: viralLines(j) };
+        });
+      } catch (e) {
+        console.error('generate', e.tried || e.message);
+        return json({ error: 'La IA no respondió. Intenta otra vez en un momento.' }, 502);
+      }
+      if (out.tried.length) console.warn('fallback', out.tried);
+      if (s) await save(env, token, spend(s, { ai: true }, nowMx())); // charged only after a usable script
+      return json(out.result);
     }
 
     if (url.pathname === '/api/checkout' && req.method === 'POST') {

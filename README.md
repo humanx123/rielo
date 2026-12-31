@@ -6,7 +6,7 @@ eliges una receta, llenas cinco datos y descargas el MP4.
 - **Landing con planes:** https://humanx123.github.io/rielo/
 - **App (prototipo):** https://humanx123.github.io/rielo/app/
 
-> Prototipo. La cuenta, la cuota y los pagos se simulan en el navegador (`localStorage`). No se cobra nada.
+> Prototipo. La IA es real, con un tope diario. La cuenta, la cuota y los pagos se simulan en el navegador (`localStorage`). No se cobra nada.
 
 ## Qué hay aquí
 
@@ -17,7 +17,7 @@ eliges una receta, llenas cinco datos y descargas el MP4.
 | `src/plans.js` | Planes, paquetes, cuota diaria y mensual. Lo comparten la app, la landing, las pruebas y el Worker |
 | `src/recipes.js` | Las recetas: un formulario corto se vuelve un tablero de escenas que el motor dibuja |
 | `src/engine/` | El motor de [ReelForge Móvil](https://github.com/humanx123/reelforge-mobile): dibujo, música original y exportación MP4 con WebCodecs, todo en el dispositivo |
-| `worker/` | Borrador del API en Cloudflare Workers (no desplegado): la IA con la llave del negocio, cuota en KV y *webhook* de pagos |
+| `worker/` | API en Cloudflare Workers (`rielo-api`, desplegada): la IA incluida (`router.js` prueba varios modelos en cadena), límites diarios y cuota en KV. El cobro y su *webhook* siguen pendientes |
 | `docs/negocio.md` | La propuesta de negocio: nombre, costos, planes, pago único vs. suscripción, cobros |
 
 ## Planes propuestos
@@ -39,5 +39,7 @@ npm run dev     # landing en /, app en /app/
 npm test        # cuota, planes y recetas
 npm run build   # dist/ para GitHub Pages
 ```
+
+El Worker se publica aparte: `cd worker && wrangler deploy`. Modelos y topes del demo: `worker/wrangler.toml`.
 
 Cada *push* a `main` prueba, construye y publica en GitHub Pages.
