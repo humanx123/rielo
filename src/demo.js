@@ -29,6 +29,7 @@ export function player(canvas, { scale = 0.5, overlay } = {}) {
     play() { if (!proj || reduce) return; paused = false; t0 = 0; raf = requestAnimationFrame(tick); },
     get paused() { return paused; },
     stop() { cancelAnimationFrame(raf); },
+    seek(s) { at = s + 0.01; t0 = 0; if (paused || reduce) paint(at + 0.9); },
     redraw() { if (proj) paint(at); },
   };
   return api;

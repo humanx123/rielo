@@ -14,14 +14,15 @@ export const loadReels = () => {
 };
 const saveReels = (list) => localStorage.setItem(KEY, JSON.stringify(list));
 
-// Saves a reel as a draft and returns the new list. Stores only what the list needs, not the video.
-export function addReel(list, proj, now = new Date()) {
+// Saves a reel as a draft and returns the new list. `copia` is what the app needs to open it again; the video is not stored.
+export function addReel(list, proj, copia = null, now = new Date()) {
   const item = {
     id: `r${now.getTime().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
     title: String(proj.title || proj.hook || 'Reel').slice(0, 100),
     estado: 'borrador',
     creado: now.toISOString(),
     programado: null,
+    ...(copia ? { copia } : {}),
   };
   return [item, ...list];
 }
@@ -36,6 +37,6 @@ export function removeReel(list, id) {
 }
 
 // Convenience wrappers used by the app.
-export const guardar = (proj) => { const l = addReel(loadReels(), proj); saveReels(l); return l; };
+export const guardar = (proj, copia) => { const l = addReel(loadReels(), proj, copia); saveReels(l); return l; };
 export const cambiar = (id, estado, programado) => { const l = setEstado(loadReels(), id, estado, programado); saveReels(l); return l; };
 export const quitar = (id) => { const l = removeReel(loadReels(), id); saveReels(l); return l; };

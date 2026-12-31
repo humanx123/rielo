@@ -2,12 +2,14 @@
   "name": "rielo",
   "private": true,
   "version": "0.1.0",
-  "description": "Rielo: reels profesionales para comercios y creadores en tres toques. Prototipo con pagos simulados.",
+  "description": "Rielo: reels profesionales para comercios y creadores en tres toques. Los paquetes se cobran con Stripe.",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "deploy:web": "vite build && wrangler deploy",
+    "deploy:api": "cd worker && wrangler deploy",
     "test": "node --test \"test/*.test.mjs\""
   },
   "dependencies": {

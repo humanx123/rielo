@@ -1,0 +1,6 @@
+# The website (landing and app) on Cloudflare: `npm run deploy:web`. The API is a separate Worker, in worker/.
+name = "rielo"
+compatibility_date = "2026-06-01"
+
+[assets]
+directory = "./dist"

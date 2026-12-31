@@ -12,4 +12,12 @@ export class Limiter extends DurableObject {
     await s.put(Object.fromEntries(limits.map(([n]) => [n, (used.get(n) || 0) + 1])));
     return null;
   }
+
+  async count(day, name) { await this.take(day, [[name, Infinity]]); }
+
+  /** Today's counters, without the per-IP ones. */
+  async usage(day) {
+    const all = await this.ctx.storage.list();
+    return all.get('day') === day ? Object.fromEntries([...all].filter(([k]) => k === 'demo' || k === 'agotado' || k.startsWith('modelo:'))) : {};
+  }
 }

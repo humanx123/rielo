@@ -13,14 +13,13 @@
   <link rel="stylesheet" href="../src/app.css" />
 </head>
 <body>
-  <p class="aviso-proto">Prototipo: la cuenta y los pagos se simulan en este navegador.</p>
   <header class="tablero">
     <a class="marca" href="../">
       <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M18 2 5 18h9l-2 12 13-16h-9z" fill="#ffd23f" stroke="#0a0f3c" stroke-width="2.2" stroke-linejoin="round"/></svg>
       Rielo
     </a>
     <div class="cuota" id="cuota" aria-live="polite"></div>
-    <button type="button" class="boton secundario" id="mejorar">Ver planes</button>
+    <button type="button" class="boton secundario" id="mejorar">Comprar reels</button>
   </header>
 
   <main class="taller">
@@ -38,21 +37,25 @@
           <span>Foto del producto (opcional)</span>
           <input type="file" accept="image/*" id="foto" />
         </label>
-        <div id="ia-zona" hidden class="ia-zona">
-          <button type="button" class="boton secundario" id="ia-btn">⚡ Escribir el guion con IA</button>
-          <p class="nota" id="ia-nota"></p>
+        <div class="ia-zona">
+          <div class="ia-botones">
+            <button type="button" class="boton secundario" id="ia-btn"></button>
+            <button type="button" class="enlace" id="ia-quitar" hidden>Volver al guion de la receta</button>
+          </div>
+          <p class="nota" id="ia-nota" role="status"></p>
         </div>
       </fieldset>
 
       <fieldset class="paso">
         <legend><span>3</span>Tu estilo</legend>
+        <div class="formatos" id="formatos" role="radiogroup" aria-label="Formato"></div>
         <div class="grupo">
           <span class="etiqueta">Colores</span>
           <div class="colores" id="colores" role="radiogroup" aria-label="Colores"></div>
         </div>
-        <div class="grupo">
-          <span class="etiqueta">Animación</span>
-          <div class="opciones" id="looks" role="radiogroup" aria-label="Animación"></div>
+        <div class="grupo" id="looks-grupo">
+          <span class="etiqueta">Animación de las letras</span>
+          <div id="looks" role="radiogroup" aria-label="Animación de las letras"></div>
         </div>
         <div class="grupo">
           <span class="etiqueta">Música</span>
@@ -62,7 +65,7 @@
 
       <fieldset class="paso" id="escenas-paso">
         <legend><span>4</span>Escenas</legend>
-        <p class="nota">Cada frase es una escena. Cambia el texto, el tipo o el orden. Si cambias los datos, las escenas vuelven a la receta.</p>
+        <p class="nota">Cada frase es una escena. Cambia el texto, el dibujo o el orden, y toca el número para verla.</p>
         <div class="gancho-var" id="gancho-var" aria-label="Variantes del gancho"></div>
         <div class="escenas" id="escenas"></div>
         <button type="button" class="boton secundario" id="escena-add">+ Agregar escena</button>
@@ -71,7 +74,9 @@
 
     <aside class="vista" aria-label="Vista previa">
       <div class="telefono-app"><canvas id="preview" role="img" aria-label="Vista previa del reel"></canvas></div>
+      <div class="vista-acc">
       <p class="datos-reel" id="datos-reel"></p>
+      <label class="nota" id="paquete-campo" hidden><input type="checkbox" id="usar-paquete" checked /> Usar un reel de paquete (1080p, sin marca de agua)</label>
       <button class="boton grande" id="exportar" type="button">Descargar MP4</button>
       <button class="boton secundario" id="guardar-reel" type="button">Guardar en producción</button>
       <div class="progreso" id="progreso" hidden>
@@ -80,18 +85,14 @@
         <button class="boton secundario chico" id="cancelar" type="button">Cancelar</button>
       </div>
       <a class="boton rosa grande" id="descarga" hidden download>Guardar el video</a>
-      <p class="nota" id="aviso"></p>
+      <p class="nota" id="aviso" role="status"></p>
+      </div>
     </aside>
   </main>
 
   <details class="ajustes">
-    <summary>Ajustes del prototipo</summary>
+    <summary>Ajustes avanzados</summary>
     <div class="ajustes-cuerpo">
-      <p class="nota">Para probar la cuota y el reinicio sin esperar.</p>
-      <div class="fila-botones">
-        <button class="boton secundario chico" id="medianoche" type="button">Simular medianoche</button>
-        <button class="boton secundario chico" id="reiniciar" type="button">Volver al plan Gratis</button>
-      </div>
       <label class="campo">
         <span>Opcional: tu propio motor de IA en lugar del de Rielo (dirección compatible con OpenAI)</span>
         <input id="motor-url" placeholder="http://127.0.0.1:31415" inputmode="url" />
@@ -119,15 +120,16 @@
     <ul class="produccion" id="produccion"></ul>
   </section>
 
-  <dialog class="caja" id="planes-dlg" aria-labelledby="planes-t">
+  <dialog class="caja" id="compra-dlg" aria-labelledby="compra-t">
     <form method="dialog" class="caja-cuerpo">
-      <h2 id="planes-t">Tu plan</h2>
-      <div class="periodo-app" role="radiogroup" aria-label="Forma de pago">
-        <label><input type="radio" name="periodo-app" value="mensual" checked /> Mensual</label>
-        <label><input type="radio" name="periodo-app" value="anual" /> Anual</label>
-      </div>
-      <div class="planes-app" id="planes-app"></div>
-      <p class="nota">Contratación simulada: no se cobra nada y el plan se activa en este navegador.</p>
+      <h2 id="compra-t">Reels de paquete</h2>
+      <p>Cada uno sale en 1080p, hasta de 60 s y sin marca de agua, e incluye hasta 3 guiones con IA. No caducan.</p>
+      <div class="muro-opciones" id="paquetes-app"></div>
+      <p class="nota" id="compra-nota" role="status"></p>
+      <p class="nota">Tu código: <code id="mi-codigo" style="overflow-wrap:anywhere"></code></p>
+      <button type="button" class="boton secundario chico" id="copiar-codigo" hidden>Copiar código</button>
+      <label class="campo"><span>¿Compraste en otro teléfono? Escribe tu código</span><input id="codigo" maxlength="60" autocomplete="off" spellcheck="false" /></label>
+      <button type="button" class="boton secundario chico" id="usar-codigo">Usar código</button>
       <button class="boton secundario" value="cerrar">Cerrar</button>
     </form>
   </dialog>
@@ -137,8 +139,8 @@
       <h2 id="muro-t">Se acabaron tus reels de hoy</h2>
       <p id="muro-por"></p>
       <div class="muro-opciones" id="muro-opciones"></div>
-      <p class="nota">Pago simulado: no se cobra nada.</p>
-      <button class="boton secundario" value="cerrar">Esperar al reinicio</button>
+      <p class="nota" id="muro-nota" role="status"></p>
+      <button class="boton secundario" value="cerrar">Ahora no</button>
     </form>
   </dialog>
 

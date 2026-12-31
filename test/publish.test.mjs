@@ -33,3 +33,8 @@ test('texto largo se corta sin partir palabras', () => {
   const d = publicar(largo)[3].descripcion;
   assert.ok(d.length <= 2000 && d.endsWith('…'));
 });
+
+test('usa el texto y los hashtags que dejó la IA', () => {
+  const [y, ig] = publicar({ ...reel, post: '¿Ya probaste este café?', hashtags: ['cafe', 'olla', 'mexico', 'desayuno'] });
+  assert.match(ig.descripcion, /^¿Ya probaste este café\?/); assert.deepEqual(y.hashtags, ['#cafe', '#olla', '#mexico']);
+});

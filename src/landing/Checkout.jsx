@@ -1,45 +1,28 @@
 import { useState } from 'react';
-import { PLANS, PACKS, FOUNDER, price } from '../plans.js';
+import { PACKS, price } from '../plans.js';
+import { comprar } from '../shop.js';
 
-// Simulated checkout: no card fields. Paying only activates the purchase in this browser.
-function describe(it) {
-  if (it.plan) {
-    const p = PLANS[it.plan], anual = it.billing === 'anual';
-    return { que: `Plan ${p.name}: ${p.perks.slice(0, 2).join(', ').toLowerCase()}.`, mxn: anual ? p.yearly : p.mxn, periodo: anual ? 'Total por un año' : 'Total al mes' };
-  }
-  if (it.pack) {
-    const k = PACKS.find((x) => x.id === it.pack);
-    return { que: `Paquete de ${k.reels} reels. No caduca.`, mxn: k.mxn, periodo: 'Pago único' };
-  }
-  return { que: `Licencia ${FOUNDER.name}: el plan Creador de por vida.`, mxn: FOUNDER.mxn, periodo: 'Pago único' };
-}
-
-export default function Checkout({ item, onCancel, onPay }) {
-  const d = describe(item);
-  const [metodo, setMetodo] = useState('tarjeta');
+// Confirms the pack and sends the buyer to Stripe's page. Card data never touches Rielo.
+export default function Checkout({ item, modo, onCancel }) {
+  const k = PACKS.find((x) => x.id === item.pack);
+  const [error, setError] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const pagar = async () => {
+    setOcupado(true); setError('');
+    try { await comprar(k.id); } catch (e) { setError(e.message); setOcupado(false); }
+  };
 
   return (
     <div className="velo" onClick={(e) => e.target === e.currentTarget && onCancel()}>
       <div className="caja" role="dialog" aria-modal="true" aria-labelledby="caja-t">
-        <h2 id="caja-t">Confirmar compra</h2>
-        <p>{d.que}</p>
-        <div className="caja-total"><span>{d.periodo}</span><strong>{price(d.mxn)} MXN</strong></div>
-
-        <fieldset className="metodos">
-          <legend>Cómo quieres pagar</legend>
-          {[['tarjeta', 'Tarjeta'], ['oxxo', 'OXXO'], ['spei', 'SPEI']].map(([v, t]) => (
-            <label key={v}>
-              <input type="radio" name="metodo" value={v} checked={metodo === v} onChange={() => setMetodo(v)} />
-              {t}
-            </label>
-          ))}
-        </fieldset>
-
-        <p className="nota">Prototipo: aquí se abriría Mercado Pago. No escribas datos de tarjeta; este botón sólo simula el pago.</p>
-
+        <h2 id="caja-t">Paquete de {k.reels} reels</h2>
+        <p>Cada reel sale en 1080p, hasta de 60 s y sin marca de agua, e incluye hasta 3 guiones con IA. No caducan.</p>
+        <div className="caja-total"><span>Pago único</span><strong>{price(k.mxn)} MXN</strong></div>
+        <p className="nota">{modo === 'test' ? 'Modo de prueba: no se cobra dinero real.' : 'Pagas en la página segura de Stripe. Rielo no ve los datos de tu tarjeta.'}</p>
+        {error && <p className="error" role="alert">{error}</p>}
         <div className="acciones">
           <button className="boton secundario" onClick={onCancel}>Cancelar</button>
-          <button className="boton" onClick={onPay}>Simular pago</button>
+          <button className="boton" disabled={ocupado} onClick={pagar}>{ocupado ? 'Abriendo Stripe…' : 'Ir a pagar'}</button>
         </div>
       </div>
     </div>

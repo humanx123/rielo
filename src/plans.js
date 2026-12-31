@@ -1,5 +1,5 @@
 // Plans, packs and the daily quota. Pure functions: the app, the landing, the tests and the Worker share them.
-// Prices in Mexican pesos (MXN), VAT included. Everything here is a proposal: payments are simulated.
+// Prices in Mexican pesos (MXN), VAT included. The packs are on sale (worker/pay.js); the monthly plans and Fundador are still a proposal.
 
 export const PLANS = {
   gratis: {
@@ -13,14 +13,14 @@ export const PLANS = {
     perks: ['5 reels al día', '8 estilos de animación', '3 de ellos con guion por IA', '20 voces con IA al mes', 'Hasta 60 s en 1080p, sin marca de agua'],
   },
   pro: {
-    name: 'Pro', mxn: 249, yearly: 2490, looks: 14, daily: 15, ai: 10, voices: 40, maxSecs: 90, res: 1080, watermark: false, sources: true, brand: true,
+    name: 'Pro', mxn: 249, yearly: 2490, looks: 14, daily: 15, ai: 10, voices: 40, maxSecs: 90, res: 1080, watermark: false, brand: true,
     pitch: 'Para crecer con variedad.', best: true,
-    perks: ['15 reels al día', '14 estilos de animación', '10 con IA y fuentes reales', '40 voces con IA al mes', 'Tu logo y tus colores en cada reel'],
+    perks: ['15 reels al día', '14 estilos de animación', '10 con guion por IA', '40 voces con IA al mes', 'Tu logo y tus colores en cada reel'],
   },
   negocio: {
-    name: 'Negocio', mxn: 599, yearly: 5990, looks: 20, daily: 40, ai: 25, voices: 120, maxSecs: 90, res: 1080, watermark: false, sources: true, brand: true, brands: 3, seats: 3,
+    name: 'Negocio', mxn: 599, yearly: 5990, looks: 20, daily: 40, ai: 25, voices: 120, maxSecs: 90, res: 1080, watermark: false, brand: true, brands: 3, seats: 3,
     pitch: 'Para agencias y varias sucursales.',
-    perks: ['40 reels al día', 'Los 20 estilos de animación', '25 con IA', '120 voces con IA al mes', '3 marcas y 3 personas en el equipo'],
+    perks: ['40 reels al día', 'Los 20 estilos de animación', '25 con guion por IA', '120 voces con IA al mes', '3 marcas y 3 personas en el equipo'],
   },
 };
 
@@ -28,12 +28,14 @@ export const PLANS = {
 export const LOOK_ORDER = ['limpio', 'cinetica', 'comic', 'pizarra', 'neon', 'suizo', 'minimal', 'libreta', 'crayon', 'papel', 'acuarela', 'arcade', 'terminal', 'synthwave', 'vhs', 'plano', 'tresd', 'cristal', 'espacio', 'microscopio'];
 export const looksOf = (state) => LOOK_ORDER.slice(0, planOf(state).looks);
 
-// One-time packs: extra reels that never expire and are spent after the day's quota. They also unlock AI.
+// One-time packs: reels that never expire, with AI, 1080p, no watermark and up to PACK_SECS.
 export const PACKS = [
   { id: 'p10', reels: 10, mxn: 59 },
   { id: 'p30', reels: 30, mxn: 149, note: 'el más pedido' },
   { id: 'p100', reels: 100, mxn: 399 },
 ];
+
+export const PACK_SECS = 60;
 
 // The one-time payment, capped: lifetime access to the Creador quota, for the first buyers only.
 export const FOUNDER = { id: 'fundador', name: 'Fundador', mxn: 1990, daily: 5, ai: 2, voices: 10, limit: 200, base: 'creador' };
@@ -72,13 +74,14 @@ export function fresh(state = {}, now = new Date()) {
 }
 
 // What one more reel would spend, or why it can't be made. { ok, from: 'day' | 'pack', reason }
-export function check(state, { ai = false, voice = false, secs = 0 } = {}, now = new Date()) {
-  const s = fresh(state, now), p = planOf(s);
+export function check(state, { ai = false, voice = false, secs = 0, pack = false } = {}, now = new Date()) {
+  const s = fresh(state, now), p = planOf(s), canPack = s.packs > 0 && secs <= Math.max(p.maxSecs, PACK_SECS);
+  if (canPack && (pack || secs > p.maxSecs)) return { ok: true, from: 'pack' };
   if (secs > p.maxSecs) return { ok: false, reason: 'largo', limit: p.maxSecs };
   if (voice && s.voicesUsed >= p.voices) return { ok: false, reason: 'voces', limit: p.voices };
   const dayLeft = s.used < p.daily && (!ai || s.aiUsed < p.ai);
   if (dayLeft) return { ok: true, from: 'day' };
-  if (s.packs > 0) return { ok: true, from: 'pack' };
+  if (canPack) return { ok: true, from: 'pack' };
   const reason = ai && s.used < p.daily ? (p.ai ? 'ia' : 'sin-ia') : 'dia';
   return { ok: false, reason, limit: reason === 'dia' ? p.daily : p.ai };
 }
@@ -97,7 +100,7 @@ export function reasonText(c, now = new Date()) {
   switch (c.reason) {
     case 'largo': return `Tu plan permite videos de hasta ${c.limit} s.`;
     case 'voces': return `Ya usaste tus ${c.limit} voces con IA de este mes.`;
-    case 'sin-ia': return 'Tu plan no incluye reels con IA. Usa un paquete de reels o pásate al plan Creador.';
+    case 'sin-ia': return 'Para descargar un reel escrito por la IA necesitas un paquete. No caduca.';
     case 'ia': return `Ya usaste tus ${c.limit} reels con IA de hoy. Se reinician en ${resetLabel(now)}.`;
     default: return `${c.limit === 1 ? 'Ya hiciste tu reel' : `Ya hiciste tus ${c.limit} reels`} de hoy. Se reinicia${c.limit === 1 ? '' : 'n'} en ${resetLabel(now)}.`;
   }
@@ -108,7 +111,7 @@ export function left(state, now = new Date()) {
   return { day: Math.max(0, p.daily - s.used), daily: p.daily, ai: Math.max(0, p.ai - s.aiUsed), aiDaily: p.ai, packs: s.packs, voices: Math.max(0, p.voices - s.voicesUsed) };
 }
 
-// Applying a (simulated) purchase.
+// Applying a purchase.
 export function buy(state, item, now = new Date()) {
   const s = fresh(state, now);
   if (PLANS[item.plan]) { s.plan = item.plan; s.billing = item.billing === 'anual' ? 'anual' : 'mensual'; s.since = dayKey(now); delete s.founder; }

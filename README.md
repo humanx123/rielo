@@ -3,21 +3,21 @@
 **Tu reel, en lo que cae un rayo.** Reels verticales con acabado profesional para comercios y creadores, en tres toques:
 eliges una receta, llenas cinco datos y descargas el MP4.
 
-- **Landing con planes:** https://humanx123.github.io/rielo/
-- **App (prototipo):** https://humanx123.github.io/rielo/app/
+- **Landing:** https://rielo.mdatosinfo.workers.dev/ (también en https://humanx123.github.io/rielo/)
+- **App (prototipo):** https://rielo.mdatosinfo.workers.dev/app/
 
-> Prototipo. La IA es real, con un tope diario. La cuenta, la cuota y los pagos se simulan en el navegador (`localStorage`). No se cobra nada.
+> Los paquetes de reels se cobran con Stripe cuando hay una clave guardada en `/admin`; sin clave, los pagos están cerrados. La cuota gratis vive en el navegador y el saldo comprado, en el Worker. Los planes mensuales y Fundador aún no se venden.
 
 ## Qué hay aquí
 
 | Ruta | Qué es |
 |---|---|
-| `index.html`, `src/landing.*` | Landing: reel en vivo en el hero, planes mensual/anual, paquetes sin suscripción, licencia Fundador y pago simulado |
+| `index.html`, `src/landing.*` | Landing: reel en vivo en el hero, planes mensual/anual, paquetes sin suscripción, licencia Fundador (próximamente) y compra con Stripe |
 | `app/`, `src/app.*` | App: 4 recetas (Producto, Promoción, Tips, Dato viral con IA), vista previa en vivo, exportar MP4, cuota diaria con reinicio a la medianoche y muro de planes |
 | `src/plans.js` | Planes, paquetes, cuota diaria y mensual. Lo comparten la app, la landing, las pruebas y el Worker |
 | `src/recipes.js` | Las recetas: un formulario corto se vuelve un tablero de escenas que el motor dibuja |
 | `src/engine/` | El motor de [ReelForge Móvil](https://github.com/humanx123/reelforge-mobile): dibujo, música original y exportación MP4 con WebCodecs, todo en el dispositivo |
-| `worker/` | API en Cloudflare Workers (`rielo-api`, desplegada): la IA incluida (`router.js` prueba varios modelos en cadena), límites diarios y cuota en KV. El cobro y su *webhook* siguen pendientes |
+| `worker/` | API en Cloudflare Workers (`rielo-api`, desplegada): la IA incluida (`router.js` prueba varios modelos en cadena), límites diarios, cobro con Stripe (`pay.js`) y saldo por comprador (`account.js`) |
 | `docs/negocio.md` | La propuesta de negocio: nombre, costos, planes, pago único vs. suscripción, cobros |
 
 ## Planes propuestos
@@ -40,6 +40,6 @@ npm test        # cuota, planes y recetas
 npm run build   # dist/ para GitHub Pages
 ```
 
-El Worker se publica aparte: `cd worker && wrangler deploy`. Modelos y topes del demo: `worker/wrangler.toml`.
+La web en Cloudflare se publica con `npm run deploy:web` y la API con `npm run deploy:api`. El panel `/admin` de la API maneja llaves, modelos y topes. Camino al cobro: `docs/cobro-real.md`.
 
 Cada *push* a `main` prueba, construye y publica en GitHub Pages.

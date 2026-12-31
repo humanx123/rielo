@@ -468,14 +468,28 @@ function closing(ctx, pal, mascot, opts, lt, t) {
   floorShadow(540, 520, 150);
   P(mascot, 540, 310 - Math.abs(wave(t, 0.9)) * 24, 1.2 * back(prog(lt, 0.05, 0.45)), { r: wave(t, 1.8) * 3 });
   const s = back(prog(lt, 0.25, 0.4)) * (1 + 0.05 * wave(t, 0.9));
-  ctx.save(); ctx.translate(540, 660); ctx.scale(s, s); ctx.beginPath(); ctx.roundRect(-270, -62, 540, 124, 62); ctx.fillStyle = '#ff2e3f'; ctx.fill();
-  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(-196, -28); ctx.lineTo(-146, 0); ctx.lineTo(-196, 28); ctx.fill(); ctx.font = F(60); ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.fillText('Suscríbete', 36, 4); ctx.restore();
+  ctx.save(); ctx.translate(540, 660); ctx.scale(s, s); ctx.font = F(60); ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+  const word = String(opts.button || 'Suscríbete').slice(0, 24), sub = word === 'Suscríbete', bw = Math.max(420, ctx.measureText(word).width + (sub ? 230 : 120));
+  ctx.beginPath(); ctx.roundRect(-bw / 2, -62, bw, 124, 62); ctx.fillStyle = sub ? '#ff2e3f' : pal.a1; ctx.fill();
+  ctx.fillStyle = sub ? '#fff' : pal.stops[2];
+  if (sub) { ctx.beginPath(); ctx.moveTo(-196, -28); ctx.lineTo(-146, 0); ctx.lineTo(-196, 28); ctx.fill(); }
+  ctx.fillText(word, sub ? 36 : 0, 4); ctx.restore();
   if (opts.handle) label(opts.handle.startsWith('@') ? opts.handle : `@${opts.handle}`, 540, 790, { size: 50, fill: pal.a1, maxW: 900, o: prog(lt, 0.5, 0.3) });
   ctx.restore();
 }
 
 // The closing card is hosted by the star of the reel; a worried face has cheered up by then.
 const mascotOf = (board) => { const A = board[0].art || autoArt(board[0], 0, board.length), x = (A.t === 'cambio' && A.b) || A.a || 'persona'; return /^persona_/.test(x) || ['alerta', 'calavera', 'mal', 'explosion'].includes(x) ? 'persona' : x; };
+
+// The user's own photo, framed: it is what is being sold, so it is shown whole and clear, not as a dim background.
+function photoCard(ctx, img, pal, lt, dur) {
+  const w = 760, h = 900, r = Math.max(w / img.width, h / img.height) * (1.02 + 0.07 * clamp(lt / dur)), s = back(prog(lt, 0.05, 0.5)), iw = img.width * r, ih = img.height * r;
+  ctx.save(); ctx.translate(540, 900); ctx.rotate(((-2 + wave(lt, 4) * 0.8) * Math.PI) / 180); ctx.scale(s, s);
+  ctx.fillStyle = '#fff'; ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 50; ctx.shadowOffsetY = 18;
+  ctx.beginPath(); ctx.roundRect(-w / 2 - 22, -h / 2 - 22, w + 44, h + 44, 54); ctx.fill(); ctx.shadowColor = 'transparent';
+  ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, 36); ctx.clip(); ctx.drawImage(img, -iw / 2, -ih / 2, iw, ih);
+  ctx.restore();
+}
 
 const ENTER = [(q) => ({ s: mix(1.25, 1, q) }), (q) => ({ x: 900 * (1 - q) }), (q) => ({ y: 700 * (1 - q) }), (q) => ({ x: -900 * (1 - q) }), (q) => ({ s: mix(0.6, 1, q) })];
 
@@ -488,8 +502,8 @@ export function drawIllustrated(ctx, proj, t, opts = {}) {
   const end = times[idx + 1]?.start ?? (times[idx]?.end ?? 0) + 1.6, dur = Math.max(0.5, end - start);
   ctx.save();
   backdrop(ctx, pal, t, hashOf(proj.id || proj.title || 'reel'));
-  const img = opts.images?.[idx];
-  if (img) {
+  const img = opts.images?.[idx], card = img && board?.[idx]?.photo;
+  if (img && !card) {
     const r = Math.max(W / img.width, H / img.height) * (1.05 + 0.08 * clamp(lt / dur)), w = img.width * r, h = img.height * r;
     ctx.save(); ctx.globalAlpha = 0.5 * clamp(lt / 0.35); ctx.drawImage(img, (W - w) / 2, (H - h) / 2, w, h); ctx.restore();
     ctx.save(); ctx.globalAlpha = 0.45; ctx.fillStyle = pal.stops[2]; ctx.fillRect(0, 0, W, H); ctx.restore();
@@ -502,10 +516,11 @@ export function drawIllustrated(ctx, proj, t, opts = {}) {
     ctx.save();
     ctx.translate(540 + (e.x || 0), 900 + (e.y || 0)); ctx.scale(e.s || 1, e.s || 1); ctx.translate(-540, -900);
     ctx.globalAlpha = idx ? clamp(prog(lt, 0, 0.16)) : 1;
-    if (last) closing(ctx, pal, mascotOf(board), opts, lt, t);
+    if (last) closing(ctx, pal, sc.art?.a || mascotOf(board), { ...opts, closer: sc.headline || opts.closer, button: sc.button }, lt, t);
     else {
       heading(ctx, art.head || autoHead(sc.text, sc.keyword), pal, idx ? lt : lt + 0.3);
-      ctx.save(); ctx.translate(0, 450); (DRAW[art.t] || DRAW.solo)(); ctx.restore();
+      if (card) photoCard(ctx, img, pal, lt, dur);
+      else { ctx.save(); ctx.translate(0, 450); (DRAW[art.t] || DRAW.solo)(); ctx.restore(); }
     }
     ctx.restore();
     if (!sc.mute) captions(ctx, sc, last ? null : art, pal, Math.max(0, t - start), times[idx].ve != null ? times[idx].ve - times[idx].vs : times[idx].end - start);

@@ -65,3 +65,10 @@ test('cada plan tiene estilos según su nivel', () => {
   assert.equal(LOOK_ORDER.length, 20);
   assert.equal(new Set(LOOK_ORDER).size, 20);
 });
+
+test('a paid reel can be chosen first and allows 60 s', () => {
+  const s = fresh({ packs: 1 }, day1);
+  assert.equal(check(s, { pack: true }, day1).from, 'pack'); assert.equal(check(s, {}, day1).from, 'day');
+  assert.equal(check(s, { secs: 45 }, day1).from, 'pack'); assert.equal(check(s, { secs: 61 }, day1).reason, 'largo');
+  assert.equal(check(fresh({}, day1), { secs: 45 }, day1).reason, 'largo');
+});
