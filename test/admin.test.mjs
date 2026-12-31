@@ -4,7 +4,7 @@ import { register } from 'node:module';
 
 // Node can't import .html (wrangler can): serve it as an empty string.
 register('data:text/javascript,' + encodeURIComponent(`export async function load(u, c, n) { return u.endsWith('.html') ? { format: 'module', source: 'export default ""', shortCircuit: true } : n(u, c); }`));
-const { seal, open, issue, valid, chainError, settings, admin } = await import('../worker/admin.js');
+const { seal, open, issue, valid, chainError, stripeKeyError, settings, admin } = await import('../worker/admin.js');
 const env = { ADMIN_KEY: 'clave-de-prueba', CONFIG_KEY: 'otra', LIMITER: { getByName: () => ({ take: async () => null, usage: async () => ({}) }) } };
 
 test('keys are sealed and only open with the same CONFIG_KEY', async () => {
@@ -24,7 +24,7 @@ test('session cookie: valid, expired, forged, other key', async () => {
 });
 
 test('every admin endpoint needs the session', async () => {
-  for (const [p, method] of [['state', 'GET'], ['key', 'POST'], ['config', 'POST'], ['test', 'POST']]) {
+  for (const [p, method] of [['state', 'GET'], ['key', 'POST'], ['config', 'POST'], ['stripe', 'POST'], ['test', 'POST']]) {
     const url = `https://x/admin/${p}`;
     const r = await admin(new Request(url, { method, ...(method === 'POST' ? { body: '{}', headers: { 'content-type': 'application/json' } } : {}) }), env, new URL(url), 'd');
     assert.equal(r.status, 401, p);
@@ -40,4 +40,11 @@ test('panel settings and keys go on top of the vars', async () => {
 test('chain validation', () => {
   assert.equal(chainError('workers-ai:@cf/x, groq:m'), null);
   assert.match(chainError(''), /al menos/); assert.match(chainError('nadie:m'), /no es válido/); assert.match(chainError('groq'), /no es válido/);
+});
+
+test('only Stripe test keys are accepted', () => {
+  assert.equal(stripeKeyError('sk_test_' + 'a'.repeat(24)), null);
+  assert.match(stripeKeyError('sk_live_' + 'a'.repeat(24)), /dinero real/);
+  assert.match(stripeKeyError('pk_test_' + 'a'.repeat(24)), /publicable/);
+  assert.match(stripeKeyError('abcd-efgh-ijkl-mnop-qrst'), /no es una clave/);
 });

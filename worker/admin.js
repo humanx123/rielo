@@ -28,7 +28,16 @@ export async function settings(env) {
     if (!PROVIDERS[p]) continue;
     try { out[PROVIDERS[p].secret] = await open(env, sealed); } catch { console.error('No se pudo descifrar la llave de', p); }
   }
+  if (c.stripe) try { out.STRIPE_SECRET_KEY = await open(env, c.stripe); } catch { console.error('No se pudo descifrar la clave de Stripe'); }
   return out;
+}
+
+/** Problem with a Stripe key's shape, or null. Test keys only until real charges are built and tested. */
+export function stripeKeyError(key) {
+  if (/^(sk|rk)_test_[A-Za-z0-9_]{10,300}$/.test(key)) return null;
+  if (/^(sk|rk)_live_/.test(key)) return 'Esa clave cobra dinero real. Por ahora usa la de prueba, que empieza con sk_test_.';
+  if (/^pk_/.test(key)) return 'Esa es la clave publicable. Copia la clave secreta, que empieza con sk_test_.';
+  return 'Esa no es una clave de API de Stripe. La correcta empieza con sk_test_.';
 }
 
 // ── session: signed cookie ──
@@ -86,7 +95,7 @@ export async function admin(req, env, url, day) {
     return json({
       providers: Object.keys(PROVIDERS).map((id) => ({ id, set: !!s[PROVIDERS[id].secret], from: c.keys?.[id] ? 'panel' : env[PROVIDERS[id].secret] ? 'cloudflare' : null })),
       chain: s.AI_CHAIN, chainPro: s.AI_CHAIN_PRO || '', perIp: Number(s.DEMO_PER_IP), perDay: Number(s.DEMO_PER_DAY),
-      usage: await limiter.usage(day),
+      usage: await limiter.usage(day), stripe: !!s.STRIPE_SECRET_KEY,
     });
   }
 
@@ -98,6 +107,22 @@ export async function admin(req, env, url, day) {
       const key = String(body.key || '').trim();
       if (!/^[\x21-\x7e]{8,400}$/.test(key)) return json({ error: 'Esa llave no parece válida.' }, 400);
       c.keys[body.provider] = await seal(env, key);
+    }
+    await env.ACCOUNTS.put('config', JSON.stringify(c));
+    return json({ ok: true });
+  }
+
+  if (path === '/stripe' && req.method === 'POST') {
+    const c = await readConfig(env);
+    if (body.key === null) delete c.stripe;
+    else {
+      const key = String(body.key || '').trim(), err = stripeKeyError(key);
+      if (err) return json({ error: err }, 400);
+      // 403 = a restricted key without access to the balance: the key itself is good.
+      const r = await fetch('https://api.stripe.com/v1/balance', { headers: { authorization: `Bearer ${key}` } }).catch(() => null);
+      if (r?.status === 401) return json({ error: 'Stripe rechazó la clave. Cópiala completa otra vez.' }, 400);
+      if (!r || (!r.ok && r.status !== 403)) return json({ error: 'Stripe no respondió. Intenta otra vez.' }, 502);
+      c.stripe = await seal(env, key);
     }
     await env.ACCOUNTS.put('config', JSON.stringify(c));
     return json({ ok: true });

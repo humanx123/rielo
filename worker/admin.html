@@ -40,6 +40,12 @@ ul { margin:0; padding-left:1.1rem; overflow-wrap:anywhere } ul:empty { display:
   <div id="panel" hidden>
     <section><h2>Uso de hoy</h2><div id="uso"></div><ul id="modelos"></ul></section>
     <section>
+      <div><h2>Cobros con Stripe</h2><p class="nota">En Stripe, con el modo de prueba activo, abre <a href="https://dashboard.stripe.com/test/apikeys" target="_blank" rel="noopener noreferrer">Claves de API</a> y copia la clave secreta (sk_test_…). Se comprueba con Stripe, se guarda cifrada y no se vuelve a mostrar.</p></div>
+      <label>Clave secreta de prueba<input id="stripe" type="password" placeholder="sk_test_…" autocomplete="off" spellcheck="false" /></label>
+      <div class="fila"><button id="stripe-guardar">Comprobar y guardar</button><button class="sec" id="stripe-quitar">Quitar</button><strong id="stripe-estado"></strong></div>
+      <p id="stripe-aviso" role="status"></p>
+    </section>
+    <section>
       <div><h2>Llaves de proveedores</h2><p class="nota">Se guardan cifradas y no se vuelven a mostrar. Usa llaves de pago: las gratuitas no permiten revender el servicio. Los modelos de Cloudflare (workers-ai) no necesitan llave.</p></div>
       <div id="provs"></div>
     </section>
@@ -80,12 +86,23 @@ function drawKeys(providers) {
       el('button', { className: 'sec', textContent: 'Quitar', disabled: p.from !== 'panel', onclick: () => put(null, `Llave de ${p.id} quitada.`) }));
   }));
 }
+function drawStripe(set) {
+  $('#stripe-estado').textContent = set ? 'Clave de prueba guardada' : 'Sin clave'; $('#stripe-estado').className = set ? 'bien' : '';
+  $('#stripe-quitar').disabled = !set;
+}
+async function putStripe(key, msg) {
+  const b = $('#stripe-guardar'), a = $('#stripe-aviso'); b.disabled = true; a.textContent = '';
+  try { await api('/stripe', { key }); $('#stripe').value = ''; drawStripe(key !== null); a.className = 'bien'; a.textContent = msg; }
+  catch (e) { a.className = 'mal'; a.textContent = e.message; } finally { b.disabled = false; }
+}
+$('#stripe-guardar').onclick = () => putStripe($('#stripe').value, 'Stripe aceptó la clave.');
+$('#stripe-quitar').onclick = () => putStripe(null, 'Clave quitada.');
 async function enter() {
   const s = await api('/state');
   show(true); say('');
   $('#uso').replaceChildren(el('b', { textContent: `${s.usage.demo || 0} de ${s.perDay}` }), 'intentos del demo');
   $('#modelos').replaceChildren(...Object.entries(s.usage).filter(([k]) => k.startsWith('modelo:')).map(([k, n]) => el('li', { textContent: `${k.slice(7)}: ${n} ${n === 1 ? 'guion' : 'guiones'}` })));
-  drawKeys(s.providers);
+  drawKeys(s.providers); drawStripe(s.stripe);
   $('#chain').value = split(s.chain).join('\n'); $('#chainPro').value = split(s.chainPro).join('\n'); $('#perIp').value = s.perIp; $('#perDay').value = s.perDay;
 }
 $('#entrar').onsubmit = async (e) => {
